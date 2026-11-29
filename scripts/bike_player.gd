@@ -22,6 +22,8 @@ extends CharacterBody3D
 @export var camera_smoothing: float = 6.0
 
 var speed: float = 0.0
+## Steering input from -1 (right) to 1 (left), read by BikeAnimator.
+var steer_input: float = 0.0
 
 @onready var camera: Camera3D = $Camera
 
@@ -38,6 +40,7 @@ func _physics_process(delta: float) -> void:
 	var pedal: float = Input.get_action_strength("bike_pedal")
 	var brake: float = Input.get_action_strength("bike_brake")
 	var steer: float = Input.get_axis("bike_steer_right", "bike_steer_left")
+	steer_input = steer
 
 	if pedal > 0.0:
 		speed = move_toward(speed, max_speed * pedal, acceleration * delta)
