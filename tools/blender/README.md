@@ -1,0 +1,88 @@
+# Model generator (Blender)
+
+These scripts build Bike the Hood models from simple shapes in Blender and
+save them as `.glb` files in `assets/`. Change a number in a script, run it
+again, and the model is remade.
+
+Works with Blender 4.2 or newer (free from https://www.blender.org/download/).
+
+## Make the models
+
+**Easiest (Windows):** double-click `tools/blender/make_models.bat`. It finds
+Blender, makes every model and saves them in `assets/`.
+
+**Inside Blender:** open the **Scripting** tab, click **Open**, pick
+`tools/blender/generate_models.py`, then press **Run Script** (▶). Your open
+Blender file isn't changed. To make only some models, edit the `ONLY = []`
+line near the top, for example `ONLY = ["lemonade_stand"]`.
+
+**Command line:**
+
+```
+blender --background --python tools/blender/generate_models.py                 # everything
+blender --background --python tools/blender/generate_models.py -- street       # one group
+blender --background --python tools/blender/generate_models.py -- bench garage # some models
+blender --background --python tools/blender/generate_models.py -- --list       # what it can make
+```
+
+Then open Godot. It imports the new files by itself. In the **Builder**
+panel, click **Add new models from assets/** and they show up in the palette.
+
+If you change a model and remake it, Godot updates the `.glb`, but the prop
+scene in `props/` was made from the old size. Delete that model's
+`props/<name>.tscn` and click **Add new models from assets/** again so its
+collision box fits.
+
+## Street details
+
+| Model | Size (m) | Builder group | Notes |
+| --- | --- | --- | --- |
+| `lamp_post` | 5.2 tall | Props | Arm reaches toward the front (Godot +Z). Lamp glows. |
+| `stop_sign` | 2.5 tall | Props | Faces the front. |
+| `road_crosswalk` | 4 × 4 → 12 × 12 | Roads | Straight road with a zebra crossing, built like `road_straight`, so it snaps into the road grid. |
+| `sidewalk_tile` | 2 × 2 | Props | Concrete path piece. Flat: no collision. Use the 2 m snap. |
+| `driveway` | 4 × 8 | Props | Flat: no collision. Use the 4 m snap. |
+| `garage` | 3.4 × 6 → 4.4 × 7.8 | Houses | Made 1.3× bigger, like the houses. Door at the front. |
+| `basketball_hoop` | rim at 3.05 | Props | Backboard faces the front. |
+| `sprinkler` | 0.5 long | Props | The `SprayBar` part can be rocked by the game. Flat: no collision. |
+| `fence_picket` | 2 long | Props | Posts at both ends; snaps end to end on the 2 m snap. |
+| `fence_picket_gate` | 2 long | Props | The `Gate` part swings on its hinge. |
+| `hedge_trimmed` | 2 long, 1 tall | Plants | Snaps end to end on the 2 m snap. |
+| `flower_bed` | 2 × 1 | Plants | Brick edge, mulch, mixed flowers. |
+| `bench` | 1.8 long | Props | Seat faces the front. |
+| `picnic_table` | 1.8 long | Props | |
+| `lemonade_stand` | 1.6 wide, 2 tall | Props | Counter faces the front. |
+
+"The front" is Godot's +Z, the same way the houses face. Press **R** in the
+Builder to turn a piece.
+
+## How it's organized
+
+```
+tools/blender/
+  make_models.bat        double-click on Windows
+  generate_models.py     runs the generators and exports .glb files
+  bth_models/
+    kit.py               shapes (box, cylinder, ball, wedge, text) and the color palette
+    street_details.py    one function per street detail model
+```
+
+Every model follows the same rules as the rest of `assets/`: low poly, flat
+colors (no textures), sizes in meters, origin at the bottom center (or at a
+pole's base), so it sits on the ground when placed at height 0. Colors are
+shared by name in `kit.PALETTE`, and the existing names (Asphalt, Concrete,
+FenceWhite, ...) use the same colors as the models already in `assets/`.
+
+**Name models carefully.** The Builder sorts models into groups by file
+name: `road_...` is a road tile, names with `house` or `garage` are houses
+(1.3× bigger), tree words go to Trees, and `hedge`, `flower`, `lawn` and so on
+go to Plants. Watch for hidden words: "streetlight" contains "tree", which is
+why the lamp is called `lamp_post`.
+
+### Adding a new group of models
+
+1. Make a new file in `bth_models/`, for example `people.py`.
+2. Write one function per model, marked with `@model("name", "people", "notes")`.
+   Copy one from `street_details.py` to start.
+3. Add `"people"` to `GROUP_FILES` in `bth_models/__init__.py`.
+4. Run `make_models.bat people`.
