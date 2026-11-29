@@ -41,6 +41,13 @@ extends Node
 @export var rider_tuck_degrees: float = 10.0
 @export var landing_squash: float = 0.09
 
+@export_group("Helmet")
+@export var helmet_color: Color = Color(0.85, 0.08, 0.08)
+@export var spike_color: Color = Color(0.05, 0.05, 0.05)
+## How many mohawk spikes run along the helmet, front to back. 0 for none.
+@export_range(0, 20) var spike_count: int = 7
+@export var spike_height: float = 0.09
+
 var _front_wheel: Node3D
 var _rear_wheel: Node3D
 var _front_radius: float = 0.25
@@ -85,6 +92,8 @@ func _ready() -> void:
 		if not _rider.build(frame, rider_material_prefix):
 			push_warning("BikeAnimator: no surfaces with materials starting with '%s', the rider won't move." % rider_material_prefix)
 			_rider = null
+		else:
+			_rider.style_helmet(helmet_color, spike_color, spike_count, spike_height)
 	if _steer_pivot and _bike_root:
 		_steer_rest = _bars_transform()
 
