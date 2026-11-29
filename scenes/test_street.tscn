@@ -1,0 +1,390 @@
+[gd_scene load_steps=39 format=3]
+
+[ext_resource type="Script" path="res://scripts/road_grid.gd" id="0_roadgrid"]
+[ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="0_player"]
+[ext_resource type="PackedScene" path="res://props/road_corner.tscn" id="1_road_corner"]
+[ext_resource type="PackedScene" path="res://props/road_straight.tscn" id="2_road_straight"]
+[ext_resource type="PackedScene" path="res://props/road_t_junction.tscn" id="3_road_t_junction"]
+[ext_resource type="PackedScene" path="res://props/house_ranch.tscn" id="4_house_ranch"]
+[ext_resource type="PackedScene" path="res://props/house_2story_garage_right.tscn" id="5_house_2story_garage_right"]
+[ext_resource type="PackedScene" path="res://props/house_suburban.tscn" id="6_house_suburban"]
+[ext_resource type="PackedScene" path="res://props/house_3story_garage_right.tscn" id="7_house_3story_garage_right"]
+[ext_resource type="PackedScene" path="res://props/house_2story_garage_left.tscn" id="8_house_2story_garage_left"]
+[ext_resource type="PackedScene" path="res://props/tree_red_maple.tscn" id="9_tree_red_maple"]
+[ext_resource type="PackedScene" path="res://props/tree_white_oak.tscn" id="10_tree_white_oak"]
+[ext_resource type="PackedScene" path="res://props/tree_red_oak.tscn" id="11_tree_red_oak"]
+[ext_resource type="PackedScene" path="res://props/tree_loblolly_pine.tscn" id="12_tree_loblolly_pine"]
+[ext_resource type="PackedScene" path="res://props/tree_dogwood.tscn" id="13_tree_dogwood"]
+[ext_resource type="PackedScene" path="res://props/tree_crepe_myrtle.tscn" id="14_tree_crepe_myrtle"]
+[ext_resource type="PackedScene" path="res://props/oak_tree.tscn" id="15_oak_tree"]
+[ext_resource type="PackedScene" path="res://props/tree_arborvitae.tscn" id="16_tree_arborvitae"]
+[ext_resource type="PackedScene" path="res://props/mailbox.tscn" id="17_mailbox"]
+[ext_resource type="PackedScene" path="res://props/fire_hydrant.tscn" id="18_fire_hydrant"]
+[ext_resource type="PackedScene" path="res://props/trash_bin_blue.tscn" id="19_trash_bin_blue"]
+[ext_resource type="PackedScene" path="res://props/trash_bin_green.tscn" id="20_trash_bin_green"]
+[ext_resource type="PackedScene" path="res://props/trash_bin_brown.tscn" id="21_trash_bin_brown"]
+[ext_resource type="PackedScene" path="res://props/station_wagon.tscn" id="22_station_wagon"]
+[ext_resource type="PackedScene" path="res://props/curb_ramp.tscn" id="23_curb_ramp"]
+[ext_resource type="PackedScene" path="res://props/hedge_long.tscn" id="24_hedge_long"]
+[ext_resource type="PackedScene" path="res://props/bush_round.tscn" id="25_bush_round"]
+[ext_resource type="PackedScene" path="res://props/shrub_cluster.tscn" id="26_shrub_cluster"]
+[ext_resource type="PackedScene" path="res://props/picket_fence.tscn" id="27_picket_fence"]
+[ext_resource type="PackedScene" path="res://props/grass_tuft_clump.tscn" id="28_grass_tuft_clump"]
+[ext_resource type="PackedScene" path="res://props/dirt_bare_spot.tscn" id="29_dirt_bare_spot"]
+[ext_resource type="PackedScene" path="res://props/lawn_patch_worn.tscn" id="30_lawn_patch_worn"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
+sky_top_color = Color(0.38, 0.6, 0.9, 1)
+sky_horizon_color = Color(0.75, 0.85, 0.95, 1)
+ground_horizon_color = Color(0.75, 0.85, 0.95, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("Sky_mat")
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+tonemap_mode = 2
+ssao_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="Grass_mat"]
+albedo_color = Color(0.42, 0.62, 0.3, 1)
+roughness = 0.95
+
+[sub_resource type="PlaneMesh" id="Ground_mesh"]
+material = SubResource("Grass_mat")
+size = Vector2(200, 200)
+
+[sub_resource type="BoxShape3D" id="Ground_shape"]
+size = Vector3(200, 1, 200)
+
+[node name="TestStreet" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 20, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(16, 0, 24)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Ground_mesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -0.5, 0)
+shape = SubResource("Ground_shape")
+
+[node name="RoadGrid" type="Node3D" parent="."]
+script = ExtResource("0_roadgrid")
+
+[node name="Houses" type="Node3D" parent="."]
+
+[node name="Trees" type="Node3D" parent="."]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="BikePlayer" parent="." instance=ExtResource("0_player")]
+position = Vector3(0, 0.1, 20)
+
+[node name="road_corner_1" parent="RoadGrid" instance=ExtResource("1_road_corner")]
+position = Vector3(0, 0, 0)
+
+[node name="road_corner_2" parent="RoadGrid" instance=ExtResource("1_road_corner")]
+position = Vector3(32, 0, 0)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="road_corner_3" parent="RoadGrid" instance=ExtResource("1_road_corner")]
+position = Vector3(32, 0, 48)
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="road_corner_4" parent="RoadGrid" instance=ExtResource("1_road_corner")]
+position = Vector3(0, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_5" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(4, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_6" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(4, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_7" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(8, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_8" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(8, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_9" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(12, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_10" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(12, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_t_junction_11" parent="RoadGrid" instance=ExtResource("3_road_t_junction")]
+position = Vector3(16, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_12" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(16, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_13" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(20, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_14" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(20, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_15" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(24, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_16" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(24, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_17" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(28, 0, 0)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_18" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(28, 0, 48)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="road_straight_19" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 4)
+
+[node name="road_straight_20" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 4)
+
+[node name="road_straight_21" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 8)
+
+[node name="road_straight_22" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 8)
+
+[node name="road_straight_23" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 12)
+
+[node name="road_straight_24" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 12)
+
+[node name="road_straight_25" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 16)
+
+[node name="road_straight_26" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 16)
+
+[node name="road_straight_27" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 20)
+
+[node name="road_straight_28" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 20)
+
+[node name="road_straight_29" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 24)
+
+[node name="road_straight_30" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 24)
+
+[node name="road_straight_31" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 28)
+
+[node name="road_straight_32" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 28)
+
+[node name="road_straight_33" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 32)
+
+[node name="road_straight_34" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 32)
+
+[node name="road_straight_35" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 36)
+
+[node name="road_straight_36" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 36)
+
+[node name="road_straight_37" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 40)
+
+[node name="road_straight_38" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 40)
+
+[node name="road_straight_39" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(0, 0, 44)
+
+[node name="road_straight_40" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(32, 0, 44)
+
+[node name="road_straight_41" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(16, 0, -4)
+
+[node name="road_straight_42" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(16, 0, -8)
+
+[node name="road_straight_43" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(16, 0, -12)
+
+[node name="road_straight_44" parent="RoadGrid" instance=ExtResource("2_road_straight")]
+position = Vector3(16, 0, -16)
+
+[node name="House1" parent="Houses" instance=ExtResource("4_house_ranch")]
+position = Vector3(8.25, 0, 10)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="House2" parent="Houses" instance=ExtResource("5_house_2story_garage_right")]
+position = Vector3(23.75, 0, 10)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House3" parent="Houses" instance=ExtResource("6_house_suburban")]
+position = Vector3(-8.05, 0, 10)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House4" parent="Houses" instance=ExtResource("7_house_3story_garage_right")]
+position = Vector3(40.25, 0, 10)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="House5" parent="Houses" instance=ExtResource("8_house_2story_garage_left")]
+position = Vector3(8.25, 0, 24)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="House6" parent="Houses" instance=ExtResource("7_house_3story_garage_right")]
+position = Vector3(23.75, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House7" parent="Houses" instance=ExtResource("5_house_2story_garage_right")]
+position = Vector3(-8.25, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House8" parent="Houses" instance=ExtResource("4_house_ranch")]
+position = Vector3(40.25, 0, 24)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="House9" parent="Houses" instance=ExtResource("6_house_suburban")]
+position = Vector3(8.05, 0, 38)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="House10" parent="Houses" instance=ExtResource("4_house_ranch")]
+position = Vector3(23.75, 0, 38)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House11" parent="Houses" instance=ExtResource("7_house_3story_garage_right")]
+position = Vector3(-8.25, 0, 38)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="House12" parent="Houses" instance=ExtResource("4_house_ranch")]
+position = Vector3(40.25, 0, 38)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="Tree1" parent="Trees" instance=ExtResource("9_tree_red_maple")]
+position = Vector3(16, 0, 6)
+
+[node name="Tree2" parent="Trees" instance=ExtResource("10_tree_white_oak")]
+position = Vector3(16, 0, 17)
+
+[node name="Tree3" parent="Trees" instance=ExtResource("11_tree_red_oak")]
+position = Vector3(16, 0, 31)
+
+[node name="Tree4" parent="Trees" instance=ExtResource("12_tree_loblolly_pine")]
+position = Vector3(16, 0, 43)
+
+[node name="Tree5" parent="Trees" instance=ExtResource("13_tree_dogwood")]
+position = Vector3(-3.5, 0, 14.5)
+
+[node name="Tree6" parent="Trees" instance=ExtResource("14_tree_crepe_myrtle")]
+position = Vector3(-3.5, 0, 28.5)
+
+[node name="Tree7" parent="Trees" instance=ExtResource("14_tree_crepe_myrtle")]
+position = Vector3(35.5, 0, 19.5)
+
+[node name="Tree8" parent="Trees" instance=ExtResource("13_tree_dogwood")]
+position = Vector3(35.5, 0, 33.5)
+
+[node name="Tree9" parent="Trees" instance=ExtResource("15_oak_tree")]
+position = Vector3(-14, 0, 48)
+
+[node name="Tree10" parent="Trees" instance=ExtResource("16_tree_arborvitae")]
+position = Vector3(12.6, 0, 3.5)
+
+[node name="Tree11" parent="Trees" instance=ExtResource("16_tree_arborvitae")]
+position = Vector3(19.4, 0, 3.5)
+
+[node name="Tree12" parent="Trees" instance=ExtResource("12_tree_loblolly_pine")]
+position = Vector3(46, 0, 6)
+
+[node name="Prop1" parent="Props" instance=ExtResource("17_mailbox")]
+position = Vector3(2.6, 0, 6.6)
+rotation = Vector3(0, -1.5708, 0)
+
+[node name="Prop2" parent="Props" instance=ExtResource("17_mailbox")]
+position = Vector3(29.4, 0, 20.6)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop3" parent="Props" instance=ExtResource("18_fire_hydrant")]
+position = Vector3(2.5, 0, 17)
+
+[node name="Prop4" parent="Props" instance=ExtResource("18_fire_hydrant")]
+position = Vector3(29.5, 0, 31)
+
+[node name="Prop5" parent="Props" instance=ExtResource("19_trash_bin_blue")]
+position = Vector3(2.6, 0, 28)
+
+[node name="Prop6" parent="Props" instance=ExtResource("20_trash_bin_green")]
+position = Vector3(3.3, 0, 28)
+
+[node name="Prop7" parent="Props" instance=ExtResource("21_trash_bin_brown")]
+position = Vector3(29.4, 0, 42)
+
+[node name="Prop8" parent="Props" instance=ExtResource("22_station_wagon")]
+position = Vector3(3.5, 0, 12.5)
+
+[node name="Prop9" parent="Props" instance=ExtResource("23_curb_ramp")]
+position = Vector3(16, 0, -8)
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="Prop10" parent="Props" instance=ExtResource("24_hedge_long")]
+position = Vector3(13.5, 0, 24)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop11" parent="Props" instance=ExtResource("24_hedge_long")]
+position = Vector3(13.5, 0, 26.3)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop12" parent="Props" instance=ExtResource("25_bush_round")]
+position = Vector3(3.2, 0, 33)
+
+[node name="Prop13" parent="Props" instance=ExtResource("26_shrub_cluster")]
+position = Vector3(28.6, 0, 14.5)
+
+[node name="Prop14" parent="Props" instance=ExtResource("27_picket_fence")]
+position = Vector3(-12.5, 0, 4)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop15" parent="Props" instance=ExtResource("27_picket_fence")]
+position = Vector3(-12.5, 0, 8)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop16" parent="Props" instance=ExtResource("27_picket_fence")]
+position = Vector3(-12.5, 0, 12)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Prop17" parent="Props" instance=ExtResource("28_grass_tuft_clump")]
+position = Vector3(8, 0, 1.5)
+
+[node name="Prop18" parent="Props" instance=ExtResource("29_dirt_bare_spot")]
+position = Vector3(22, 0, -6)
+
+[node name="Prop19" parent="Props" instance=ExtResource("30_lawn_patch_worn")]
+position = Vector3(10, 0, -6)

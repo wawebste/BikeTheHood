@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/road_straight.glb" id="1_model"]
+
+[node name="road_straight" type="Node3D"]
+metadata/footprint_cells = 1
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
