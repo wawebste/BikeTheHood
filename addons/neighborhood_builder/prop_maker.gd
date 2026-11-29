@@ -1,0 +1,94 @@
+@tool
+extends RefCounted
+## Turns new .glb models in res://assets/ into ready-to-place prop scenes.
+##
+## For each model that doesn't have a matching res://props/<name>.tscn yet,
+## it makes one that:
+##   * sits on the ground (the model is lifted so its lowest point is at 0),
+##   * has a simple box collision (trees get a trunk-only box so you can
+##     ride under the branches; flat things like lawn patches get none),
+##   * road tiles get "footprint_cells" so they snap to the road grid.
+## Existing prop scenes are never touched.
+
+const Catalog := preload("catalog.gd")
+const ASSETS_DIR := "res://assets"
+const ROAD_CELL := 4.0
+const FLAT_HEIGHT := 0.3
+
+
+## Returns the names of the props it made.
+static func make_missing_props() -> PackedStringArray:
+	var made := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(Catalog.PROPS_DIR):
+		DirAccess.make_dir_recursive_absolute(Catalog.PROPS_DIR)
+	for file in DirAccess.get_files_at(ASSETS_DIR):
+		var ext := file.get_extension().to_lower()
+		if ext != "glb" and ext != "gltf":
+			continue
+		var base := file.get_basename()
+		if base == "kid_bmx":
+			continue  # the player bike, not a prop
+		var out_path := Catalog.PROPS_DIR.path_join(base + ".tscn")
+		if ResourceLoader.exists(out_path):
+			continue
+		if make_prop(ASSETS_DIR.path_join(file), out_path):
+			made.append(base)
+	return made
+
+
+static func make_prop(model_path: String, out_path: String) -> bool:
+	var model_scene := load(model_path) as PackedScene
+	if model_scene == null:
+		push_warning("Neighborhood Builder: couldn't load %s (has Godot imported it yet?)" % model_path)
+		return false
+	var base := out_path.get_file().get_basename()
+	var category := Catalog.guess_category(base)
+
+	var model := model_scene.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) as Node3D
+	model.name = "Model"
+	var box := Catalog.compute_aabb(model)
+	# Road tiles are already built around height 0, so leave them alone.
+	var lift := 0.0 if category == "Roads" else -box.position.y
+	model.position = Vector3(0, lift, 0)
+	box.position.y += lift
+
+	var root: Node3D
+	var is_flat := box.size.y < FLAT_HEIGHT
+	if category == "Roads" or is_flat:
+		root = Node3D.new()
+	else:
+		root = StaticBody3D.new()
+	root.name = base
+	if category == "Roads":
+		var cells := maxi(1, roundi(maxf(box.size.x, box.size.z) / ROAD_CELL))
+		root.set_meta("footprint_cells", cells)
+	root.add_child(model)
+	model.owner = root
+
+	if root is StaticBody3D:
+		var shape := BoxShape3D.new()
+		var center := box.get_center()
+		if category == "Trees":
+			# Trunk only, so the bike can go under branches.
+			shape.size = Vector3(0.6, minf(3.0, box.size.y), 0.6)
+			center = Vector3(center.x, shape.size.y * 0.5, center.z)
+		else:
+			shape.size = box.size
+		var col := CollisionShape3D.new()
+		col.name = "Collision"
+		col.shape = shape
+		col.position = center
+		root.add_child(col)
+		col.owner = root
+
+	var packed := PackedScene.new()
+	var err := packed.pack(root)
+	root.free()
+	if err != OK:
+		push_warning("Neighborhood Builder: couldn't pack %s (error %d)" % [base, err])
+		return false
+	err = ResourceSaver.save(packed, out_path)
+	if err != OK:
+		push_warning("Neighborhood Builder: couldn't save %s (error %d)" % [out_path, err])
+		return false
+	return true
