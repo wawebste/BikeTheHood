@@ -67,6 +67,10 @@ PALETTE = {
     "LemonYellow": (1.00, 0.85, 0.10, 0.55, 0.0),
     "SignBlue": (0.10, 0.25, 0.65, 0.60, 0.0),
     "CupRed": (0.85, 0.15, 0.15, 0.50, 0.0),
+    "LeafOrange": (0.90, 0.38, 0.06, 0.80, 0.0),
+    "LeafRed": (0.70, 0.10, 0.05, 0.80, 0.0),
+    "LeafYellow": (0.95, 0.70, 0.12, 0.80, 0.0),
+    "LeafBrown": (0.42, 0.22, 0.08, 0.90, 0.0),
 }
 
 # Colors that glow (for lamps): name -> strength
@@ -195,6 +199,27 @@ class Part:
         m = Matrix.Translation(center) @ Matrix.Diagonal((*scale, 1.0))
         n = len(self.bm.faces)
         bmesh.ops.create_icosphere(self.bm, subdivisions=detail, radius=radius, matrix=m)
+        self._add(self._faces_since(n), mat)
+
+    def dome(self, center, radius, mat, scale=(1, 1, 1), detail=2):
+        """The top half of a low-poly ball (a mound sitting on the ground)."""
+        tmp = bmesh.new()
+        bmesh.ops.create_icosphere(tmp, subdivisions=detail, radius=radius,
+                                   matrix=Matrix.Diagonal((*scale, 1.0)))
+        # Flatten everything below the middle onto the ground, then drop the
+        # squashed bottom faces (nobody sees under a mound).
+        for v in tmp.verts:
+            if v.co.z < 0:
+                v.co.z = 0
+        bottom = [f for f in tmp.faces if all(v.co.z == 0 for v in f.verts)]
+        bmesh.ops.delete(tmp, geom=bottom, context="FACES")
+        tmp.transform(Matrix.Translation(center))
+        mesh = bpy.data.meshes.new("tmp_dome")
+        tmp.to_mesh(mesh)
+        tmp.free()
+        n = len(self.bm.faces)
+        self.bm.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
         self._add(self._faces_since(n), mat)
 
     def ring(self, center, radius, thickness, mat, segments=12, sides=4, xf=None):

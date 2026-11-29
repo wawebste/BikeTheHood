@@ -39,7 +39,7 @@ collision box fits.
 | --- | --- | --- | --- |
 | `lamp_post` | 5.2 tall | Props | Arm reaches toward the front (Godot +Z). Lamp glows. |
 | `stop_sign` | 2.5 tall | Props | Faces the front. |
-| `road_crosswalk` | 4 × 4 → 12 × 12 | Roads | Straight road with a zebra crossing, built like `road_straight`, so it snaps into the road grid. |
+| `road_crosswalk` | 4 × 4 → 12 × 12 | Roads | Straight road with a zebra crossing, built like `road_straight`, so it snaps into the road grid. No painted lines, to match the other road tiles. |
 | `sidewalk_tile` | 2 × 2 | Props | Concrete path piece. Flat: no collision. Use the 2 m snap. |
 | `driveway` | 4 × 8 | Props | Flat: no collision. Use the 4 m snap. |
 | `garage` | 3.4 × 6 → 4.4 × 7.8 | Houses | Made 1.3× bigger, like the houses. Door at the front. |
@@ -52,6 +52,7 @@ collision box fits.
 | `bench` | 1.8 long | Props | Seat faces the front. |
 | `picnic_table` | 1.8 long | Props | |
 | `lemonade_stand` | 1.6 wide, 2 tall | Props | Counter faces the front. |
+| `leaf_pile` | 1.6 across | Props | Place `props/leaf_pile.tscn` (made by hand, not by the button): the leaves fly up when the bike rides through, then the pile grows back. |
 
 "The front" is Godot's +Z, the same way the houses face. Press **R** in the
 Builder to turn a piece.

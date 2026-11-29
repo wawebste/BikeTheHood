@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=37 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="0_player"]
 [ext_resource type="Script" path="res://scripts/road_grid.gd" id="0_roadgrid"]
@@ -32,6 +32,7 @@
 [ext_resource type="PackedScene" path="res://props/grass_tuft_clump.tscn" id="28_grass_tuft_clump"]
 [ext_resource type="PackedScene" path="res://props/dirt_bare_spot.tscn" id="29_dirt_bare_spot"]
 [ext_resource type="PackedScene" path="res://props/lawn_patch_worn.tscn" id="30_lawn_patch_worn"]
+[ext_resource type="PackedScene" path="res://props/leaf_pile.tscn" id="31_leaf_pile"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.38, 0.6, 0.9, 1)
@@ -638,6 +639,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -0.0575, 113)
 
 [node name="station_wagon" parent="Props" instance=ExtResource("22_station_wagon")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, -0.00137947, 30)
+
+[node name="leaf_pile" parent="Props" instance=ExtResource("31_leaf_pile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 86)
+
+[node name="leaf_pile2" parent="Props" instance=ExtResource("31_leaf_pile")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.8, 0, 76)
 
 [node name="BikePlayer" parent="." instance=ExtResource("0_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.055, 96)
