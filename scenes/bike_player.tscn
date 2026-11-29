@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/bike_player.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://assets/kid_bmx.glb" id="2_bike"]
+[ext_resource type="Script" path="res://scripts/bike_animator.gd" id="3_anim"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
 radius = 0.35
@@ -14,19 +15,27 @@ script = ExtResource("1_script")
 position = Vector3(0, 0.8, 0)
 shape = SubResource("CapsuleShape3D_1")
 
-[node name="Visual" type="Node3D" parent="."]
+[node name="Lean" type="Node3D" parent="."]
+
+[node name="Visual" type="Node3D" parent="Lean"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.574, -0.295)
 
-[node name="Model" parent="Visual" instance=ExtResource("2_bike")]
+[node name="Model" parent="Lean/Visual" instance=ExtResource("2_bike")]
 
-[node name="FrontWheel" parent="Visual/Model/BikeRoot" index="1"]
+[node name="FrontWheel" parent="Lean/Visual/Model/BikeRoot" index="1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.066, 0.59)
 
-[node name="RearWheel" parent="Visual/Model/BikeRoot" index="3"]
+[node name="RearWheel" parent="Lean/Visual/Model/BikeRoot" index="3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.066, -1.18)
+
+[node name="Animator" type="Node" parent="." node_paths=PackedStringArray("bike", "lean_node", "model")]
+script = ExtResource("3_anim")
+bike = NodePath("..")
+lean_node = NodePath("../Lean")
+model = NodePath("../Lean/Visual/Model")
 
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 4.5)
 fov = 70.0
 
-[editable path="Visual/Model"]
+[editable path="Lean/Visual/Model"]
