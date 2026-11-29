@@ -7,13 +7,18 @@ extends RefCounted
 ##   * sits on the ground (the model is lifted so its lowest point is at 0),
 ##   * has a simple box collision (trees get a trunk-only box so you can
 ##     ride under the branches; flat things like lawn patches get none),
-##   * road tiles get "footprint_cells" so they snap to the road grid.
+##   * road tiles are stretched to fill whole 12 m road grid squares and get
+##     "footprint_cells" so they snap to the grid.
 ## Existing prop scenes are never touched.
 
 const Catalog := preload("catalog.gd")
 const ASSETS_DIR := "res://assets"
-const ROAD_CELL := 4.0
+const ROAD_CELL := 12.0
 const FLAT_HEIGHT := 0.3
+## "Storybook big": houses, trees and cars are made this much bigger than
+## real life, so the kid on the bike feels small in a big world.
+const STORYBOOK_SCALE := 1.3
+const VEHICLE_WORDS := ["car", "wagon", "truck", "van", "bus"]
 
 
 ## Returns the names of the props it made.
@@ -46,7 +51,12 @@ static func make_prop(model_path: String, out_path: String) -> bool:
 
 	var model := model_scene.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE) as Node3D
 	model.name = "Model"
-	var box := Catalog.compute_aabb(model)
+	var big := category == "Houses" or category == "Trees"
+	for w in VEHICLE_WORDS:
+		big = big or base.to_lower().contains(w)
+	if big:
+		model.scale = Vector3.ONE * STORYBOOK_SCALE
+	var box := Catalog.compute_aabb(model)  # includes the scale above
 	# Road tiles are already built around height 0, so leave them alone.
 	var lift := 0.0 if category == "Roads" else -box.position.y
 	model.position = Vector3(0, lift, 0)
@@ -60,8 +70,13 @@ static func make_prop(model_path: String, out_path: String) -> bool:
 		root = StaticBody3D.new()
 	root.name = base
 	if category == "Roads":
-		var cells := maxi(1, roundi(maxf(box.size.x, box.size.z) / ROAD_CELL))
+		# Stretch the tile (not its height) to fill whole grid squares.
+		var longest := maxf(box.size.x, box.size.z)
+		var cells := maxi(1, roundi(longest / ROAD_CELL))
 		root.set_meta("footprint_cells", cells)
+		if longest > 0.01:
+			var stretch := cells * ROAD_CELL / longest
+			model.scale = Vector3(stretch, 1.0, stretch)
 	root.add_child(model)
 	model.owner = root
 

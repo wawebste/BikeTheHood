@@ -1,6 +1,7 @@
 @tool
 extends EditorPlugin
-## Neighborhood Builder: place, paint and erase props straight in the 3D view.
+## Neighborhood Builder: place, paint and erase props, and shape hills,
+## straight in the 3D view.
 ##
 ## Turn it on in Project > Project Settings > Plugins. A "Builder" panel
 ## appears on the right. Pick a picture, pick Place or Paint, and click in
@@ -8,12 +9,20 @@ extends EditorPlugin
 
 const Dock := preload("builder_dock.gd")
 const Catalog := preload("catalog.gd")
+const Placement := preload("placement.gd")
 const PropMaker := preload("prop_maker.gd")
 const ROAD_GRID_SCRIPT := "res://scripts/road_grid.gd"
+const TERRAIN_SCRIPT := "res://scripts/terrain.gd"
 const TEMPLATE_SCENE := "res://scenes/neighborhood_template.tscn"
 const LEVELS_DIR := "res://scenes/levels"
 
-enum Mode { OFF, PLACE, PAINT, ERASE }
+enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN }
+const HILL_TOOLS := {
+	Mode.RAISE: "raise",
+	Mode.LOWER: "lower",
+	Mode.SMOOTH: "smooth",
+	Mode.FLATTEN: "flatten",
+}
 
 var dock: Dock
 var mode: int = Mode.OFF
@@ -24,12 +33,17 @@ var _ghost: Node3D
 var _ghost_path := ""
 var _erase_box: MeshInstance3D
 var _erase_target: Node3D
+var _ring: MeshInstance3D
 var _hover = null  # Vector3 or null
 
 var _stroking := false
 var _added: Array = []    # [parent, node]
 var _removed: Array = []  # [parent, node, index]
 var _last_stamp = null    # Vector3 or null
+var _heights_before := PackedFloat32Array()
+var _changed_area := Rect2()
+var _has_changed_area := false
+var _flatten_target := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -41,6 +55,7 @@ func _enter_tree() -> void:
 	dock.rotate_pressed.connect(_rotate)
 	dock.new_level_requested.connect(_make_level)
 	dock.make_props_requested.connect(_make_props)
+	dock.add_terrain_requested.connect(_add_terrain)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(func(_root): _clear_helpers())
@@ -62,6 +77,8 @@ func _on_mode_changed(new_mode: int) -> void:
 		_finish_stroke()
 	mode = new_mode
 	_clear_helpers()
+	if HILL_TOOLS.has(mode) and _scene_root() and Placement.find_terrain(_scene_root()) == null:
+		dock.set_status("This level has flat ground. Click \"Make this level's ground hilly\" first.")
 
 
 func _on_selection_changed(new_entry: Dictionary) -> void:
@@ -111,7 +128,11 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 func _update_hover(camera: Camera3D, screen_pos: Vector2) -> void:
 	var from := camera.project_ray_origin(screen_pos)
 	var dir := camera.project_ray_normal(screen_pos)
-	_hover = Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
+	var terrain := Placement.find_terrain(_scene_root())
+	if terrain:
+		_hover = terrain.intersect_ray(from, dir)
+	else:
+		_hover = Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
 	if mode == Mode.ERASE:
 		_erase_target = _pick_placed(from, dir)
 	_update_helpers()
@@ -120,13 +141,21 @@ func _update_hover(camera: Camera3D, screen_pos: Vector2) -> void:
 # --- Strokes (one click or drag = one undo step) ----------------------------
 
 func _start_stroke() -> void:
-	if mode != Mode.ERASE and entry.is_empty():
+	var terrain := Placement.find_terrain(_scene_root())
+	if (mode == Mode.PLACE or mode == Mode.PAINT) and entry.is_empty():
 		dock.set_status("Click a picture in the list first.")
+		return
+	if HILL_TOOLS.has(mode) and terrain == null:
+		dock.set_status("This level has flat ground. Click \"Make this level's ground hilly\" first.")
 		return
 	_stroking = true
 	_added.clear()
 	_removed.clear()
 	_last_stamp = null
+	_has_changed_area = false
+	_heights_before = terrain.get_heights() if terrain else PackedFloat32Array()
+	if mode == Mode.FLATTEN and _hover != null:
+		_flatten_target = (_hover as Vector3).y
 	_stroke_step()
 	if mode == Mode.PLACE:
 		_finish_stroke()
@@ -157,28 +186,71 @@ func _stroke_step() -> void:
 				parent.remove_child(_erase_target)
 				_erase_target = null
 				_update_helpers()
+		_:
+			if HILL_TOOLS.has(mode) and _hover != null:
+				var spacing := dock.brush_size() * 0.15
+				if _last_stamp == null or (_hover as Vector3).distance_to(_last_stamp) >= spacing:
+					_brush_at(_hover)
+					_last_stamp = _hover
+
+
+func _brush_at(point: Vector3) -> void:
+	var terrain := Placement.find_terrain(_scene_root())
+	if terrain == null:
+		return
+	var tool: String = HILL_TOOLS[mode]
+	var amount := dock.brush_strength()
+	if tool == "smooth":
+		amount = 0.6
+	elif tool == "flatten":
+		amount = 0.5
+	terrain.brush(point, dock.brush_size(), tool, amount, _flatten_target)
+	_mark_changed(point, dock.brush_size())
+
+
+func _mark_changed(point: Vector3, radius: float) -> void:
+	var r := Rect2(point.x - radius, point.z - radius, radius * 2.0, radius * 2.0)
+	_changed_area = _changed_area.merge(r) if _has_changed_area else r
+	_has_changed_area = true
 
 
 func _finish_stroke() -> void:
 	_stroking = false
-	if _added.is_empty() and _removed.is_empty():
-		return
 	var root := _scene_root()
+	var terrain := Placement.find_terrain(root)
+	var moved: Array = []  # [node, old_transform, new_transform]
+	if terrain and _has_changed_area:
+		moved = _settle_pieces(root, terrain)
+	var heights_after: PackedFloat32Array = terrain.get_heights() if terrain else PackedFloat32Array()
+	var hills_changed: bool = terrain != null and heights_after != _heights_before
+	if terrain:
+		terrain.rebuild(true)
+	if _added.is_empty() and _removed.is_empty() and moved.is_empty() and not hills_changed:
+		return
+
 	var what := ""
 	if not _added.is_empty():
 		what = "Place %s" % entry.get("label", "piece")
 		if _added.size() > 1:
 			what = "Paint %d pieces" % _added.size()
-	else:
+	elif not _removed.is_empty():
 		what = "Erase %d piece%s" % [_removed.size(), "" if _removed.size() == 1 else "s"]
+	else:
+		what = "%s ground" % String(HILL_TOOLS.get(mode, "shape")).capitalize()
 	var ur := get_undo_redo()
 	ur.create_action(what, UndoRedo.MERGE_DISABLE, root)
+	if hills_changed:
+		ur.add_do_method(terrain, "set_heights", heights_after)
 	for r in _removed:
 		ur.add_do_method(r[0], "remove_child", r[1])
 	for a in _added:
 		ur.add_do_method(a[0], "add_child", a[1], true)
 		ur.add_do_method(a[1], "set_owner", root)
 		ur.add_do_reference(a[1])
+	for m in moved:
+		ur.add_do_property(m[0], "transform", m[2])
+	for m in moved:
+		ur.add_undo_property(m[0], "transform", m[1])
 	for i in range(_added.size() - 1, -1, -1):
 		ur.add_undo_method(_added[i][0], "remove_child", _added[i][1])
 	for i in range(_removed.size() - 1, -1, -1):
@@ -187,10 +259,45 @@ func _finish_stroke() -> void:
 		ur.add_undo_method(r[0], "move_child", r[1], r[2])
 		ur.add_undo_method(r[1], "set_owner", root)
 		ur.add_undo_reference(r[1])
+	if hills_changed:
+		ur.add_undo_method(terrain, "set_heights", _heights_before)
 	ur.commit_action(false)  # already done above, just record it
 	dock.set_status(what + ". Ctrl+Z to undo.")
 	_added.clear()
 	_removed.clear()
+
+
+## After the hills change, put every piece in the changed area back on the
+## ground: roads tilt to follow the slope and keep a flat bed, houses keep a
+## flat yard, everything else just moves up or down.
+func _settle_pieces(root: Node3D, terrain: Node3D) -> Array:
+	var moved: Array = []
+	var area := _changed_area.grow(Placement.DEFAULT_CELL)
+	var grid := _group_node(root, "Roads", false)
+	var just_added := {}
+	for a in _added:
+		just_added[a[1]] = true
+	for category in ["Roads", "Houses", "Trees", "Plants", "Props"]:
+		var group := _group_node(root, category, false)
+		if group == null:
+			continue
+		for c in group.get_children():
+			if not c is Node3D or just_added.has(c):
+				continue
+			var node := c as Node3D
+			var p := node.global_position
+			if not area.has_point(Vector2(p.x, p.z)):
+				continue
+			var before := node.transform
+			var after := Placement.settled_transform(node, category, terrain, grid)
+			if not after.is_equal_approx(before):
+				node.transform = after
+				moved.append([node, before, after])
+			if category == "Roads":
+				Placement.flatten_under_road(terrain, grid, node)
+			elif category == "Houses":
+				Placement.flatten_under(terrain, grid, node)
+	return moved
 
 
 ## Puts one piece in the level right now (the undo step is recorded when
@@ -198,10 +305,12 @@ func _finish_stroke() -> void:
 func _stamp(e: Dictionary, point: Vector3, painting: bool) -> void:
 	var root := _scene_root()
 	var parent := _group_node(root, e.category, true)
-	var xf := _target_transform(e, point, parent)
+	var terrain := Placement.find_terrain(root)
+	var world := _target_world_transform(e, point, parent)
 	if painting and dock.mix_it_up() and e.category != "Roads" and e.category != "Houses":
 		var s := _rng.randf_range(0.85, 1.15)
-		xf.basis = Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s)
+		world.basis = Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s)
+	var xf := parent.global_transform.affine_inverse() * world
 	if e.category == "Roads":
 		var existing := _road_at(parent, xf.origin)
 		if existing:
@@ -220,48 +329,54 @@ func _stamp(e: Dictionary, point: Vector3, painting: bool) -> void:
 	parent.add_child(node, true)
 	node.owner = root
 	_added.append([parent, node])
+	if terrain:
+		if e.category == "Roads":
+			Placement.flatten_under_road(terrain, parent, node)
+			_mark_changed(world.origin, Placement.cell_size(parent))
+		elif e.category == "Houses":
+			Placement.flatten_under(terrain, _group_node(root, "Roads", false), node)
+			_mark_changed(world.origin, Catalog.compute_aabb(node).size.length() * 0.5 + Placement.BLEND)
 
 
 ## Painting roads: fill each grid cell the mouse passes over. Straight
 ## pieces turn to follow the direction you drag.
 func _paint_road(point: Vector3) -> void:
 	var parent := _group_node(_scene_root(), "Roads", true)
-	var cell := _target_transform(entry, point, parent).origin
-	if _last_stamp != null and cell.is_equal_approx(_last_stamp):
+	var cell := Placement.road_cell_center(parent, int(entry.cells), point)
+	if _last_stamp != null and Vector2(cell.x, cell.z).is_equal_approx(Vector2(_last_stamp.x, _last_stamp.z)):
 		return
 	if _last_stamp != null and entry.name.contains("straight"):
 		var d: Vector3 = cell - _last_stamp
 		rot_steps = 1 if absf(d.x) > absf(d.z) else 0
 		# Fix the very first tile too, now that we know which way you're going.
 		if _added.size() == 1 and _added[0][1].name.begins_with(entry.name):
-			(_added[0][1] as Node3D).rotation.y = _turn_angle(entry)
+			var first: Node3D = _added[0][1]
+			var terrain := Placement.find_terrain(_scene_root())
+			var world := Placement.road_transform(entry.name, first.global_position, _turn_angle(entry), terrain, Placement.cell_size(parent) * int(entry.cells))
+			first.transform = parent.global_transform.affine_inverse() * world
+			if terrain:
+				Placement.flatten_under_road(terrain, parent, first)
 	_stamp(entry, point, true)
 	_last_stamp = cell
 
 
 # --- Snapping ---------------------------------------------------------------
 
-## Where a piece goes, in its parent's local space.
-func _target_transform(e: Dictionary, world_point: Vector3, parent: Node3D) -> Transform3D:
-	var parent_xf := parent.global_transform if parent and parent.is_inside_tree() else Transform3D.IDENTITY
-	var p := parent_xf.affine_inverse() * world_point
-	var basis := Basis(Vector3.UP, _turn_angle(e))
+## Where a piece goes, in world space: snapped, turned, and on the ground.
+func _target_world_transform(e: Dictionary, world_point: Vector3, parent: Node3D) -> Transform3D:
+	var terrain := Placement.find_terrain(_scene_root())
 	if e.category == "Roads":
-		var cell := 4.0
-		if parent and parent.get("cell_size") != null:
-			cell = parent.get("cell_size")
-		var offset := cell * 0.5 if int(e.cells) % 2 == 0 else 0.0
-		p = Vector3(
-			roundf((p.x - offset) / cell) * cell + offset,
-			0.0,
-			roundf((p.z - offset) / cell) * cell + offset)
-	else:
-		var step := dock.snap_step()
-		if step > 0.0:
-			p.x = snappedf(p.x, step)
-			p.z = snappedf(p.z, step)
-		p.y = 0.0
-	return Transform3D(basis, p)
+		var grid := parent if parent else _group_node(_scene_root(), "Roads", false)
+		var center := Placement.road_cell_center(grid, int(e.cells), world_point)
+		var length := Placement.cell_size(grid) * int(e.cells)
+		return Placement.road_transform(e.name, center, _turn_angle(e), terrain, length)
+	var p := world_point
+	var step := dock.snap_step()
+	if step > 0.0:
+		p.x = snappedf(p.x, step)
+		p.z = snappedf(p.z, step)
+	p.y = Placement.ground_y(terrain, p)
+	return Transform3D(Basis(Vector3.UP, _turn_angle(e)), p)
 
 
 func _turn_angle(e: Dictionary) -> float:
@@ -272,8 +387,10 @@ func _turn_angle(e: Dictionary) -> float:
 
 func _road_at(grid: Node3D, local_pos: Vector3) -> Node3D:
 	for c in grid.get_children():
-		if c is Node3D and (c as Node3D).position.is_equal_approx(local_pos):
-			return c
+		if c is Node3D:
+			var p: Vector3 = (c as Node3D).position
+			if is_equal_approx(p.x, local_pos.x) and is_equal_approx(p.z, local_pos.z):
+				return c
 	return null
 
 
@@ -332,11 +449,18 @@ func _update_helpers() -> void:
 	var root := _scene_root()
 	if root == null:
 		return
+	if mode != Mode.ERASE:
+		_free_erase_box()
+	if not HILL_TOOLS.has(mode):
+		_free_ring()
 	if mode == Mode.ERASE:
 		_free_ghost()
 		_update_erase_box(root)
 		return
-	_free_erase_box()
+	if HILL_TOOLS.has(mode):
+		_free_ghost()
+		_update_ring(root)
+		return
 	if mode == Mode.OFF or entry.is_empty() or _hover == null:
 		if _ghost:
 			_ghost.visible = false
@@ -352,11 +476,47 @@ func _update_helpers() -> void:
 		_make_see_through(_ghost)
 		root.add_child(_ghost, false, Node.INTERNAL_MODE_BACK)
 	var parent := _group_node(root, entry.category, false)
-	var xf := _target_transform(entry, _hover, parent)
-	var parent_xf := parent.global_transform if parent else Transform3D.IDENTITY
-	_ghost.global_transform = parent_xf * xf
+	_ghost.global_transform = _target_world_transform(entry, _hover, parent)
 	_ghost.global_position.y += 0.03  # sit just above roads so it doesn't flicker
 	_ghost.visible = true
+
+
+## A circle on the ground showing the hill brush.
+func _update_ring(root: Node3D) -> void:
+	var terrain := Placement.find_terrain(root)
+	if _hover == null or terrain == null:
+		if _ring:
+			_ring.visible = false
+		return
+	if _ring == null or not is_instance_valid(_ring):
+		_ring = MeshInstance3D.new()
+		_ring.name = "_BuilderBrush"
+		_ring.mesh = ImmediateMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.85, 0.2, 0.8)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_ring.material_override = mat
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(_ring, false, Node.INTERNAL_MODE_BACK)
+	_ring.global_transform = Transform3D.IDENTITY
+	var r := dock.brush_size()
+	var width := clampf(r * 0.04, 0.15, 0.6)
+	var center: Vector3 = _hover
+	var im := _ring.mesh as ImmediateMesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var segments := 64
+	for i in segments + 1:
+		var a := TAU * i / segments
+		var d := Vector3(cos(a), 0.0, sin(a))
+		for rr in [r, r - width]:
+			var p: Vector3 = center + d * rr
+			p.y = terrain.height_at(p) + 0.15
+			im.surface_add_vertex(p)
+	im.surface_end()
+	_ring.visible = true
 
 
 func _update_erase_box(root: Node3D) -> void:
@@ -405,9 +565,16 @@ func _free_erase_box() -> void:
 	_erase_box = null
 
 
+func _free_ring() -> void:
+	if _ring and is_instance_valid(_ring):
+		_ring.queue_free()
+	_ring = null
+
+
 func _clear_helpers() -> void:
 	_free_ghost()
 	_free_erase_box()
+	_free_ring()
 	_erase_target = null
 	_hover = null
 
@@ -441,6 +608,54 @@ func _make_level(level_name: String) -> void:
 	EditorInterface.get_resource_filesystem().update_file(path)
 	EditorInterface.open_scene_from_path(path)
 	dock.set_status("Made %s. Pick something and start building!" % path)
+
+
+## Swaps a level's flat ground for hilly ground you can shape.
+func _add_terrain() -> void:
+	var root := _scene_root()
+	if root == null:
+		dock.set_status("Open a level first.")
+		return
+	if Placement.find_terrain(root):
+		dock.set_status("This level's ground is already hilly. Use Raise, Lower, Smooth and Flatten.")
+		return
+	var terrain := StaticBody3D.new()
+	terrain.set_script(load(TERRAIN_SCRIPT))
+	terrain.name = "Terrain"
+	# Center it on what's already built, lined up with the road grid.
+	var box := AABB()
+	var first := true
+	for category in Catalog.GROUP_NODES:
+		var group := _group_node(root, category, false)
+		if group == null:
+			continue
+		for c in group.get_children():
+			if c is Node3D:
+				var p: Vector3 = c.global_position
+				box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+				first = false
+	var cell := Placement.cell_size(_group_node(root, "Roads", false))
+	var center := box.get_center()
+	terrain.position = Vector3(snappedf(center.x, cell), 0.0, snappedf(center.z, cell))
+	var ground := root.get_node_or_null("Ground")
+	var ur := get_undo_redo()
+	ur.create_action("Make the ground hilly", UndoRedo.MERGE_DISABLE, root)
+	ur.add_do_method(root, "add_child", terrain, true)
+	ur.add_do_method(root, "move_child", terrain, ground.get_index() if ground else 0)
+	ur.add_do_method(terrain, "set_owner", root)
+	ur.add_do_reference(terrain)
+	if ground:
+		ur.add_do_method(root, "remove_child", ground)
+		ur.add_undo_method(root, "add_child", ground, true)
+		ur.add_undo_method(root, "move_child", ground, ground.get_index())
+		ur.add_undo_method(ground, "set_owner", root)
+		for d in ground.find_children("*", "", true, true):
+			if d.owner == root:
+				ur.add_undo_method(d, "set_owner", root)
+		ur.add_undo_reference(ground)
+	ur.add_undo_method(root, "remove_child", terrain)
+	ur.commit_action()
+	dock.set_status("The ground is ready to shape. Pick Raise and drag in the 3D view.")
 
 
 func _make_props() -> void:

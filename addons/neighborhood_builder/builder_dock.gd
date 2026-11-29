@@ -9,15 +9,21 @@ signal selection_changed(entry: Dictionary)
 signal rotate_pressed(direction: int)
 signal new_level_requested(level_name: String)
 signal make_props_requested
+signal add_terrain_requested
 
-enum Mode { OFF, PLACE, PAINT, ERASE }
+enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN }
 
 const MODE_INFO := [
 	["Select", "Normal Godot editing. The builder does nothing."],
 	["Place", "Click to put down one piece."],
 	["Paint", "Hold the mouse and drag to paint lots of pieces."],
 	["Erase", "Click or drag over pieces to remove them."],
+	["Raise", "Drag over the ground to build hills."],
+	["Lower", "Drag over the ground to dig dips and valleys."],
+	["Smooth", "Drag over bumpy ground to smooth it out."],
+	["Flatten", "Drag to make the ground level with where you started."],
 ]
+const FIRST_HILL_MODE := 4
 const SNAP_STEPS := [0.0, 0.5, 1.0, 2.0, 4.0]
 const THUMB_SIZE := 96
 
@@ -34,6 +40,8 @@ var _snap: OptionButton
 var _spacing: SpinBox
 var _mix: CheckBox
 var _random_pick: CheckBox
+var _brush: SpinBox
+var _strength: SpinBox
 var _status: Label
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
@@ -59,6 +67,8 @@ func _build_ui() -> void:
 	var tools := GridContainer.new()
 	tools.columns = 2
 	var group := ButtonGroup.new()
+	var hill_tools := GridContainer.new()
+	hill_tools.columns = 2
 	for i in MODE_INFO.size():
 		var b := Button.new()
 		b.text = MODE_INFO[i][0]
@@ -67,7 +77,7 @@ func _build_ui() -> void:
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_mode_button.bind(i))
-		tools.add_child(b)
+		(hill_tools if i >= FIRST_HILL_MODE else tools).add_child(b)
 		_mode_buttons.append(b)
 	_mode_buttons[0].button_pressed = true
 	add_child(tools)
@@ -83,7 +93,7 @@ func _build_ui() -> void:
 	# Palette
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 260)
+	_list.custom_minimum_size = Vector2(0, 200)
 	_list.max_columns = 0
 	_list.same_column_width = true
 	_list.icon_mode = ItemList.ICON_MODE_TOP
@@ -144,7 +154,7 @@ func _build_ui() -> void:
 	add_child(_random_pick)
 
 	var keys := Label.new()
-	keys.text = "In the 3D view: R turns, Shift+R turns back, Esc stops."
+	keys.text = "In the 3D view: R turns, Shift+R turns back, Esc stops. Ctrl+Z undoes."
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.modulate = Color(1, 1, 1, 0.7)
 	add_child(keys)
@@ -152,6 +162,45 @@ func _build_ui() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
+
+	add_child(HSeparator.new())
+
+	var hills_label := Label.new()
+	hills_label.text = "Hills"
+	hills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(hills_label)
+	add_child(hill_tools)
+	var hill_grid := GridContainer.new()
+	hill_grid.columns = 2
+	var brush_label := Label.new()
+	brush_label.text = "Brush size"
+	hill_grid.add_child(brush_label)
+	_brush = SpinBox.new()
+	_brush.min_value = 2.0
+	_brush.max_value = 60.0
+	_brush.step = 1.0
+	_brush.value = 10.0
+	_brush.suffix = "m"
+	_brush.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hill_grid.add_child(_brush)
+	var strength_label := Label.new()
+	strength_label.text = "Strength"
+	strength_label.tooltip_text = "How fast Raise and Lower change the ground."
+	hill_grid.add_child(strength_label)
+	_strength = SpinBox.new()
+	_strength.min_value = 0.05
+	_strength.max_value = 3.0
+	_strength.step = 0.05
+	_strength.value = 0.3
+	_strength.suffix = "m"
+	_strength.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hill_grid.add_child(_strength)
+	add_child(hill_grid)
+	var hilly_btn := Button.new()
+	hilly_btn.text = "Make this level's ground hilly"
+	hilly_btn.tooltip_text = "Swaps flat ground for ground you can shape. New neighborhoods already have it."
+	hilly_btn.pressed.connect(func(): add_terrain_requested.emit())
+	add_child(hilly_btn)
 
 	add_child(HSeparator.new())
 
@@ -243,6 +292,18 @@ func random_pick() -> bool:
 	return _random_pick.button_pressed
 
 
+func brush_size() -> float:
+	return _brush.value
+
+
+func brush_strength() -> float:
+	return _strength.value
+
+
+static func is_hill_mode(mode: int) -> bool:
+	return mode >= FIRST_HILL_MODE
+
+
 func set_status(text: String) -> void:
 	_status.text = text
 
@@ -276,7 +337,7 @@ func refresh_catalog() -> void:
 
 func _on_mode_button(mode: int) -> void:
 	mode_changed.emit(mode)
-	if mode != Mode.OFF and mode != Mode.ERASE and selected_entry().is_empty():
+	if mode in [Mode.PLACE, Mode.PAINT] and selected_entry().is_empty():
 		set_status("Now click a picture in the list to choose what to %s." % MODE_INFO[mode][0].to_lower())
 	else:
 		set_status(MODE_INFO[mode][1])
@@ -285,7 +346,7 @@ func _on_mode_button(mode: int) -> void:
 func _on_item_selected(_index: int) -> void:
 	var entry := selected_entry()
 	selection_changed.emit(entry)
-	if get_mode() == Mode.OFF or get_mode() == Mode.ERASE:
+	if not get_mode() in [Mode.PLACE, Mode.PAINT]:
 		set_mode(Mode.PLACE)
 	set_status("%s: %s" % [entry.label, MODE_INFO[get_mode()][1]])
 

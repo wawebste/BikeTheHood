@@ -3,13 +3,14 @@
 [ext_resource type="PackedScene" path="res://assets/tree_crepe_myrtle.glb" id="1_model"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1"]
-size = Vector3(0.4, 3, 0.4)
+size = Vector3(0.52, 3.9, 0.52)
 
 [node name="tree_crepe_myrtle" type="StaticBody3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
-position = Vector3(0, 1.29, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+position = Vector3(0, 1.677, 0)
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 1.5, 0)
+position = Vector3(0, 1.95, 0)
 shape = SubResource("BoxShape3D_1")
