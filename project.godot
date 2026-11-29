@@ -23,3 +23,7 @@ window/size/viewport_height=800
 [physics]
 
 common/physics_ticks_per_second=60
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/neighborhood_builder/plugin.cfg")

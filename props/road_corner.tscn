@@ -6,3 +6,4 @@
 metadata/footprint_cells = 1
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
+scale = Vector3(3, 1, 3)

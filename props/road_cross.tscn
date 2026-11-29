@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://assets/road_cross.glb" id="1_model"]
 
 [node name="road_cross" type="Node3D"]
-metadata/footprint_cells = 2
+metadata/footprint_cells = 1
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
+scale = Vector3(1.5, 1, 1.5)
