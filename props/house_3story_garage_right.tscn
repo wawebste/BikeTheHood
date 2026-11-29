@@ -3,12 +3,13 @@
 [ext_resource type="PackedScene" path="res://assets/house_3story_garage_right.glb" id="1_model"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1"]
-size = Vector3(13.1, 9.475, 8.675)
+size = Vector3(17.03, 12.3175, 11.2775)
 
 [node name="house_3story_garage_right" type="StaticBody3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
+scale = Vector3(1.3, 1.3, 1.3)
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-position = Vector3(-0.1, 4.738, 0.588)
+position = Vector3(-0.13, 6.1594, 0.7644)
 shape = SubResource("BoxShape3D_1")

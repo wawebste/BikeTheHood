@@ -3,13 +3,14 @@
 [ext_resource type="PackedScene" path="res://assets/station_wagon.glb" id="1_model"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1"]
-size = Vector3(2.01, 1.45, 4.9)
+size = Vector3(2.613, 1.885, 6.37)
 
 [node name="station_wagon" type="StaticBody3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
-position = Vector3(0, 0.52, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+position = Vector3(0, 0.676, 0)
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.725, 0)
+position = Vector3(0, 0.9425, 0)
 shape = SubResource("BoxShape3D_1")
