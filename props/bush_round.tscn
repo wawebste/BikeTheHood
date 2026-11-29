@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/bush_round.glb" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1"]
+size = Vector3(1.586, 1.309, 1.49)
+
+[node name="bush_round" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+position = Vector3(0, 0.551, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0.015, 0.655, -0.025)
+shape = SubResource("BoxShape3D_1")

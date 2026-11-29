@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/hedge_long.glb" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1"]
+size = Vector3(2.207, 1.316, 0.89)
+
+[node name="hedge_long" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+position = Vector3(0, 0.125, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0.604, 0.658, -0.026)
+shape = SubResource("BoxShape3D_1")
