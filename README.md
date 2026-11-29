@@ -25,7 +25,7 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | `assets/` | The original `.glb` models exported from Blender. |
 | `props/` | One ready-to-use scene per model. **Build levels from these, not from `assets/`.** |
 | `scenes/` | Levels and the player. `test_street.tscn` is the sample neighborhood, `levels/` holds the ones you make. |
-| `scripts/` | Game code (`bike_player.gd`, `road_grid.gd`, `terrain.gd`). |
+| `scripts/` | Game code (`bike_player.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
 
 ## Building a neighborhood
