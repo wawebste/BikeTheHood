@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/lemonade_stand.glb" id="1_brxrq"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8nfgj"]
+size = Vector3(1.9, 2.03346, 1.02059)
+
+[node name="lemonade_stand" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_brxrq")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.96046e-08, 1.01673, 0)
+shape = SubResource("BoxShape3D_8nfgj")

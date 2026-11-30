@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/garage.glb" id="1_squ8d"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gv5qo"]
+size = Vector3(5.10158, 5.252, 8.372)
+
+[node name="garage" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_squ8d")]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.626, 0)
+shape = SubResource("BoxShape3D_gv5qo")

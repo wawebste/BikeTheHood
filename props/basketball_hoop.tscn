@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/basketball_hoop.glb" id="1_26gr6"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lntx5"]
+size = Vector3(0.7, 3.45, 0.9)
+
+[node name="basketball_hoop" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_26gr6")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.725, -0.2)
+shape = SubResource("BoxShape3D_lntx5")
