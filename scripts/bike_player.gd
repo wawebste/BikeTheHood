@@ -21,6 +21,15 @@ extends CharacterBody3D
 @export var hop_speed: float = 4.5
 @export var gravity: float = 20.0
 
+@export_group("Skids and crashes")
+## Braking above this speed (m/s) skids the back tire.
+@export var skid_min_speed: float = 3.0
+## Hitting a wall head-on faster than this (m/s) makes the kid fall off.
+## About 2/3 of top speed by default. Slower bumps just stop the bike.
+@export var crash_speed: float = 6.0
+## How long the fall, the dizzy stars and getting back on take, in seconds.
+@export var crash_duration: float = 2.6
+
 @export_group("Camera")
 @export var camera_distance: float = 4.5
 @export var camera_height: float = 2.2
@@ -39,6 +48,17 @@ extends CharacterBody3D
 var speed: float = 0.0
 ## Steering input from -1 (right) to 1 (left), read by BikeAnimator.
 var steer_input: float = 0.0
+## True while the back tire is skidding (braking hard, or turning hard at speed).
+var skidding: bool = false
+## True from a crash until the kid is back on the bike. Controls are off.
+var crashed: bool = false
+## Seconds since the crash started.
+var crash_time: float = 0.0
+## Which way the bike falls: 1 = to its right, -1 = to its left.
+var crash_side: float = 1.0
+
+signal crash_started
+signal crash_ended
 
 # Camera orbit, on top of the normal spot behind the bike.
 var _cam_yaw: float = 0.0  # radians around the bike
@@ -74,6 +94,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if crashed:
+		_crash_physics(delta)
+		_prev_xform = _curr_xform
+		_curr_xform = global_transform
+		return
+
 	var pedal: float = Input.get_action_strength("bike_pedal")
 	var brake: float = Input.get_action_strength("bike_brake")
 	var steer: float = Input.get_axis("bike_steer_right", "bike_steer_left")
@@ -86,6 +112,9 @@ func _physics_process(delta: float) -> void:
 		speed = move_toward(speed, target, braking * brake * delta)
 	else:
 		speed = move_toward(speed, 0.0, coast_drag * delta)
+
+	# The back tire skids when braking hard at speed, or turning hard near top speed.
+	skidding = is_on_floor() and speed > skid_min_speed and (brake > 0.3 or (absf(steer) > 0.9 and speed > max_speed * 0.85))
 
 	# Turn faster once moving, and steer the right way when reversing.
 	var grip: float = clampf(absf(speed) / 3.0, 0.0, 1.0)
@@ -101,7 +130,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= gravity * delta
 
+	var speed_before: float = speed
 	move_and_slide()
+
+	# Riding into a wall fast enough knocks the kid off.
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var n: Vector3 = hit.get_normal()
+		if n.y < 0.35 and n.y > -0.35 and -n.dot(forward) > 0.6 and absf(speed_before) >= crash_speed:
+			_start_crash(n)
+			break
 
 	# Bumping into something slows you down instead of pushing through it.
 	var flat_speed: float = Vector2(velocity.x, velocity.z).length()
@@ -110,6 +148,35 @@ func _physics_process(delta: float) -> void:
 
 	_prev_xform = _curr_xform
 	_curr_xform = global_transform
+
+
+func _start_crash(wall_normal: Vector3) -> void:
+	crashed = true
+	crash_time = 0.0
+	skidding = false
+	steer_input = 0.0
+	# Bounce back off the wall a little.
+	velocity = wall_normal * 2.5
+	velocity.y = 0.0
+	speed = 0.0
+	# Fall away from the side the wall angles toward.
+	var right: Vector3 = global_transform.basis.x
+	crash_side = 1.0 if wall_normal.dot(right) >= 0.0 else -1.0
+	crash_started.emit()
+
+
+func _crash_physics(delta: float) -> void:
+	crash_time += delta
+	velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= gravity * delta
+	move_and_slide()
+	if crash_time >= crash_duration:
+		crashed = false
+		crash_ended.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:

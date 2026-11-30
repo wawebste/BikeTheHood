@@ -18,6 +18,9 @@ extends RefCounted
 
 ## Every rider part, wrapped in this pivot. Moves with the body transform.
 var body: Node3D
+## Holds every rider part (not the pedals). It sits still while riding; the
+## crash animation moves it to throw the rider off the bike and back on.
+var root: Node3D
 ## The kid's helmet (rides on the body), or null if the model has none.
 var helmet: MeshInstance3D
 var legs_ok: bool = false
@@ -71,9 +74,12 @@ func build(frame: MeshInstance3D, prefix: String) -> bool:
 		pivot_at = Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	else:
 		pivot_at = Vector3(hips.center.x, hips.aabb.position.y, hips.center.z)
+	root = Node3D.new()
+	root.name = "Rider"
+	parent.add_child(root)
 	body = Node3D.new()
 	body.name = "RiderBody"
-	parent.add_child(body)
+	root.add_child(body)
 	_body_rest = _frame_xform * Transform3D(Basis.IDENTITY, pivot_at)
 	body.transform = _body_rest
 
@@ -132,9 +138,9 @@ func build(frame: MeshInstance3D, prefix: String) -> bool:
 	var moving: Array = []
 	for chain in _legs + _arms:
 		moving.append_array([chain.upper, chain.lower, chain.end_piece])
-		chain["upper_node"] = _add_piece(parent, chain.upper, "Upper")
-		chain["lower_node"] = _add_piece(parent, chain.lower, "Lower")
-		chain["end_node"] = _add_piece(parent, chain.end_piece, "End")
+		chain["upper_node"] = _add_piece(root, chain.upper, "Upper")
+		chain["lower_node"] = _add_piece(root, chain.lower, "Lower")
+		chain["end_node"] = _add_piece(root, chain.end_piece, "End")
 		chain["pedal_nodes"] = []
 		for pedal in chain.get("pedals", []):
 			chain.pedal_nodes.append(_add_piece(parent, pedal, "Pedal"))

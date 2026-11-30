@@ -20,6 +20,8 @@ extends Node
 @export var lean_node: Node3D
 ## The imported kid_bmx model.
 @export var model: Node3D
+## Where skid marks are drawn (optional).
+@export var skid_marks: SkidMarks
 
 @export_group("Bike")
 @export var max_steer_degrees: float = 28.0
@@ -27,6 +29,8 @@ extends Node
 @export_range(0.0, 1.0) var steer_reduction_at_speed: float = 0.6
 @export var max_lean_degrees: float = 22.0
 @export var hop_pitch_degrees: float = 14.0
+## How far the back of the bike swings out in a skid.
+@export var skid_slide_degrees: float = 18.0
 ## How quickly steering and lean catch up with the input.
 @export var response: float = 8.0
 
@@ -67,6 +71,18 @@ var _squash_speed: float = 0.0
 var _was_on_floor: bool = true
 var _fall_speed: float = 0.0
 
+var _skid_yaw: float = 0.0
+var _skid_side: float = 1.0
+var _last_mark: Vector3
+var _marking: bool = false
+var _dust: CPUParticles3D
+
+# Crash animation
+var _rider_rest_rel: Transform3D  # rider's rest pose, in the bike's own space
+var _hip_rest: Vector3  # the rider's seat point, in the bike's own space
+var _stars: Node3D
+var _was_crashed: bool = false
+
 
 func _ready() -> void:
 	if bike == null or lean_node == null or model == null:
@@ -96,6 +112,11 @@ func _ready() -> void:
 			_rider.style_helmet(helmet_color, spike_color, spike_count, spike_height)
 	if _steer_pivot and _bike_root:
 		_steer_rest = _bars_transform()
+	if _rider:
+		_rider_rest_rel = bike.global_transform.affine_inverse() * _rider.root.global_transform
+		_hip_rest = _rider_rest_rel * _rider.body_pivot()
+		_stars = _make_stars()
+	_dust = _make_dust()
 
 
 func _process(delta: float) -> void:
@@ -108,7 +129,8 @@ func _process(delta: float) -> void:
 	# Wheels roll at the speed the bike moves.
 	if _front_wheel:
 		_front_wheel.rotate_object_local(Vector3.RIGHT, speed / _front_radius * delta)
-	if _rear_wheel:
+	# A skidding back tire is locked, so it slides instead of rolling.
+	if _rear_wheel and not bike.skidding:
 		_rear_wheel.rotate_object_local(Vector3.RIGHT, speed / _rear_radius * delta)
 
 	# Handlebars turn with the stick, a bit less at high speed.
@@ -127,16 +149,24 @@ func _process(delta: float) -> void:
 	if not on_floor:
 		target_pitch = clampf(bike.velocity.y / maxf(bike.hop_speed, 0.1), -0.3, 1.0) * deg_to_rad(hop_pitch_degrees)
 	_pitch = lerpf(_pitch, target_pitch, blend)
-	lean_node.transform.basis = Basis.from_euler(Vector3(_pitch, 0.0, _lean))
 
+	# In a skid the back end swings out, away from the way you're steering.
+	if bike.skidding and not _was_skidding_side_set():
+		_skid_side = -signf(bike.steer_input) if absf(bike.steer_input) > 0.1 else _skid_side
+	var target_yaw: float = _skid_side * deg_to_rad(skid_slide_degrees) * speed_frac if bike.skidding else 0.0
+	_skid_yaw = lerpf(_skid_yaw, target_yaw, clampf(5.0 * delta, 0.0, 1.0))
+	lean_node.transform.basis = Basis.from_euler(Vector3(_pitch, _skid_yaw, _lean))
+
+	_update_skid_effects()
 	_animate_rider(delta, speed, speed_frac, on_floor)
+	_animate_crash(delta)
 
 
 func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: bool) -> void:
 	if _rider == null:
 		return
 	# The pedals only go around while pedaling. Coasting keeps the feet still.
-	var pedaling: float = Input.get_action_strength("bike_pedal") if on_floor else 0.0
+	var pedaling: float = Input.get_action_strength("bike_pedal") if on_floor and not bike.crashed else 0.0
 	_pedal_effort = lerpf(_pedal_effort, pedaling, clampf(6.0 * delta, 0.0, 1.0))
 	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * TAU, 4.0)
 	_pedal_phase = fmod(_pedal_phase + pedaling * cadence * delta, TAU)
@@ -167,6 +197,167 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 	if _steer_pivot:
 		bars_delta = _bars_transform() * _steer_rest.affine_inverse()
 	_rider.update(body_delta, _pedal_phase, bars_delta)
+
+
+func _was_skidding_side_set() -> bool:
+	return absf(_skid_yaw) > 0.02
+
+
+## Rubber marks and dust from the back tire while skidding.
+func _update_skid_effects() -> void:
+	if _rear_wheel == null:
+		return
+	var contact: Vector3 = _rear_wheel.global_position - lean_node.global_transform.basis.y * _rear_radius
+	var hit := {}
+	if bike.skidding:
+		var query := PhysicsRayQueryParameters3D.create(contact + Vector3.UP * 0.4, contact + Vector3.DOWN * 0.4)
+		query.exclude = [bike.get_rid()]
+		hit = bike.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit:
+		if _marking and skid_marks:
+			skid_marks.add_mark(_last_mark, hit.position, hit.normal)
+		_last_mark = hit.position
+		_marking = true
+	else:
+		_marking = false
+	if _dust:
+		_dust.global_position = contact + Vector3.UP * 0.05
+		_dust.emitting = bike.skidding
+
+
+## Falling over after a crash, dizzy stars, and hopping back on.
+func _animate_crash(delta: float) -> void:
+	if not bike.crashed:
+		if _was_crashed:
+			_was_crashed = false
+			if _rider:
+				_rider.root.transform = Transform3D.IDENTITY
+			if _stars:
+				_stars.visible = false
+		return
+	_was_crashed = true
+	var t: float = bike.crash_time
+	var total: float = bike.crash_duration
+	var get_up: float = total - 0.6  # when the kid starts hopping back on
+
+	# The bike tips over onto its side with a little bounce, then stands back up.
+	var tip: float
+	if t < 0.35:
+		tip = ease(t / 0.35, 2.0)
+	elif t < get_up:
+		tip = 1.0 - 0.08 * sin((t - 0.35) * 18.0) * exp(-(t - 0.35) * 6.0)
+	else:
+		tip = 1.0 - ease(clampf((t - get_up) / 0.5, 0.0, 1.0), -2.0)
+	_lean = -bike.crash_side * deg_to_rad(70.0) * tip
+	_skid_yaw = 0.0
+	lean_node.transform.basis = Basis.from_euler(Vector3(0.0, 0.0, _lean))
+
+	if _rider == null:
+		return
+	# The kid tumbles off and lands on their back beside the bike (away from the wall),
+	# lies there seeing stars, then hops back onto the seat.
+	var land := Vector3(bike.crash_side * -0.9, 0.18, -0.2)  # beside the bike, in its space (forward is -Z)
+	var hip: Vector3
+	var back_tilt: float
+	if t < 0.55:
+		var k: float = t / 0.55
+		hip = _hip_rest.lerp(land, k) + Vector3.UP * sin(k * PI) * 0.45
+		back_tilt = deg_to_rad(80.0) * ease(k, 0.6)
+	elif t < get_up:
+		var k: float = t - 0.55
+		hip = land + Vector3.UP * absf(sin(k * 9.0)) * 0.06 * exp(-k * 5.0)
+		back_tilt = deg_to_rad(80.0)
+	else:
+		var k: float = clampf((t - get_up) / 0.55, 0.0, 1.0)
+		hip = land.lerp(_hip_rest, k) + Vector3.UP * sin(k * PI) * 0.5
+		back_tilt = deg_to_rad(80.0) * (1.0 - ease(k, 0.5))
+	var pose := Transform3D(Basis.IDENTITY, hip) * Transform3D(Basis(Vector3.RIGHT, back_tilt), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -_hip_rest)
+	var frame: Transform3D = lean_node.get_parent().global_transform
+	_rider.root.global_transform = frame * pose * _rider_rest_rel
+
+	# Dizzy stars circle the head while lying down.
+	if _stars and _rider.helmet:
+		var dazed: bool = t > 0.6 and t < get_up
+		_stars.visible = dazed
+		if dazed:
+			_stars.global_position = _rider.helmet.global_transform * _rider.helmet.mesh.get_aabb().get_center() + Vector3.UP * 0.22
+			_stars.rotate_y(5.0 * delta)
+
+
+func _make_stars() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "DizzyStars"
+	holder.top_level = true
+	holder.visible = false
+	add_child(holder)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.88, 0.15)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		var a0: float = TAU * i / 10.0
+		var a1: float = TAU * (i + 1) / 10.0
+		var r0: float = 0.07 if i % 2 == 0 else 0.03
+		var r1: float = 0.03 if i % 2 == 0 else 0.07
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(sin(a0), cos(a0), 0.0) * r0)
+		st.add_vertex(Vector3(sin(a1), cos(a1), 0.0) * r1)
+	var star: ArrayMesh = st.commit()
+	star.surface_set_material(0, mat)
+	for i in 3:
+		var m := MeshInstance3D.new()
+		m.mesh = star
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a: float = TAU * i / 3.0
+		m.position = Vector3(cos(a), 0.0, sin(a)) * 0.2
+		holder.add_child(m)
+	return holder
+
+
+func _make_dust() -> CPUParticles3D:
+	var dust := CPUParticles3D.new()
+	dust.name = "SkidDust"
+	dust.top_level = true
+	dust.emitting = false
+	dust.amount = 28
+	dust.lifetime = 0.7
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	dust.emission_sphere_radius = 0.06
+	dust.direction = Vector3(0, 1, 0)
+	dust.spread = 60.0
+	dust.initial_velocity_min = 0.4
+	dust.initial_velocity_max = 1.1
+	dust.gravity = Vector3(0, -0.6, 0)
+	dust.damping_min = 1.0
+	dust.damping_max = 2.0
+	dust.scale_amount_min = 0.6
+	dust.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.4))
+	grow.add_point(Vector2(1.0, 1.6))
+	dust.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.72, 0.66, 0.56, 0.55))
+	fade.set_color(1, Color(0.72, 0.66, 0.56, 0.0))
+	dust.color_ramp = fade
+	var puff := SphereMesh.new()
+	puff.radius = 0.06
+	puff.height = 0.12
+	puff.radial_segments = 6
+	puff.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.material = mat
+	dust.mesh = puff
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dust)
+	return dust
 
 
 ## The handlebars' transform in the bike model's space.
