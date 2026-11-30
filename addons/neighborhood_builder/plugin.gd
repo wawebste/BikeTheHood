@@ -277,7 +277,7 @@ func _settle_pieces(root: Node3D, terrain: Node3D) -> Array:
 	var just_added := {}
 	for a in _added:
 		just_added[a[1]] = true
-	for category in ["Roads", "Houses", "Trees", "Plants", "Props"]:
+	for category in ["Roads", "Houses", "Places", "Trees", "Plants", "Props"]:
 		var group := _group_node(root, category, false)
 		if group == null:
 			continue
@@ -295,7 +295,7 @@ func _settle_pieces(root: Node3D, terrain: Node3D) -> Array:
 				moved.append([node, before, after])
 			if category == "Roads":
 				Placement.flatten_under_road(terrain, grid, node)
-			elif category == "Houses":
+			elif category == "Houses" or category == "Places":
 				Placement.flatten_under(terrain, grid, node)
 	return moved
 
@@ -307,7 +307,7 @@ func _stamp(e: Dictionary, point: Vector3, painting: bool) -> void:
 	var parent := _group_node(root, e.category, true)
 	var terrain := Placement.find_terrain(root)
 	var world := _target_world_transform(e, point, parent)
-	if painting and dock.mix_it_up() and e.category != "Roads" and e.category != "Houses":
+	if painting and dock.mix_it_up() and not e.category in ["Roads", "Houses", "Places"]:
 		var s := _rng.randf_range(0.85, 1.15)
 		world.basis = Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s)
 	var xf := parent.global_transform.affine_inverse() * world
@@ -333,7 +333,7 @@ func _stamp(e: Dictionary, point: Vector3, painting: bool) -> void:
 		if e.category == "Roads":
 			Placement.flatten_under_road(terrain, parent, node)
 			_mark_changed(world.origin, Placement.cell_size(parent))
-		elif e.category == "Houses":
+		elif e.category == "Houses" or e.category == "Places":
 			Placement.flatten_under(terrain, _group_node(root, "Roads", false), node)
 			_mark_changed(world.origin, Catalog.compute_aabb(node).size.length() * 0.5 + Placement.BLEND)
 
@@ -380,8 +380,8 @@ func _target_world_transform(e: Dictionary, world_point: Vector3, parent: Node3D
 
 
 func _turn_angle(e: Dictionary) -> float:
-	# Roads and houses turn in quarter turns, everything else in eighths.
-	var big: bool = e.get("category", "") in ["Roads", "Houses"]
+	# Roads, houses and places turn in quarter turns, everything else in eighths.
+	var big: bool = e.get("category", "") in ["Roads", "Houses", "Places"]
 	return rot_steps * (PI * 0.5 if big else PI * 0.25)
 
 

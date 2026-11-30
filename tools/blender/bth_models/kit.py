@@ -71,12 +71,43 @@ PALETTE = {
     "LeafRed": (0.70, 0.10, 0.05, 0.80, 0.0),
     "LeafYellow": (0.95, 0.70, 0.12, 0.80, 0.0),
     "LeafBrown": (0.42, 0.22, 0.08, 0.90, 0.0),
+    # Places to discover
+    "PlayRed": (0.85, 0.12, 0.10, 0.45, 0.0),
+    "PlayBlue": (0.10, 0.35, 0.80, 0.45, 0.0),
+    "PlayYellow": (0.98, 0.78, 0.10, 0.45, 0.0),
+    "PlayGreen": (0.15, 0.60, 0.25, 0.45, 0.0),
+    "Sand": (0.86, 0.74, 0.50, 0.95, 0.0),
+    "WoodChips": (0.50, 0.33, 0.18, 0.95, 0.0),
+    "Plank": (0.66, 0.48, 0.30, 0.85, 0.0),
+    "OldPlank": (0.48, 0.40, 0.32, 0.90, 0.0),
+    "Brick": (0.62, 0.24, 0.18, 0.88, 0.0),
+    "StoreGreen": (0.18, 0.42, 0.32, 0.70, 0.0),
+    "AwningRed": (0.86, 0.14, 0.12, 0.70, 0.0),
+    "RoofTar": (0.22, 0.22, 0.24, 0.95, 0.0),
+    "Water": (0.12, 0.42, 0.62, 0.10, 0.0),
+    "GrassBank": (0.22, 0.48, 0.18, 0.90, 0.0),
+    "Rock": (0.50, 0.50, 0.48, 0.90, 0.0),
+    "LilyPad": (0.20, 0.55, 0.20, 0.70, 0.0),
+    "Reed": (0.45, 0.55, 0.22, 0.85, 0.0),
+    "Cattail": (0.35, 0.20, 0.10, 0.90, 0.0),
+    "DuckWhite": (0.96, 0.96, 0.94, 0.60, 0.0),
+    "BeakOrange": (0.98, 0.55, 0.05, 0.50, 0.0),
+    "SkateConcrete": (0.70, 0.70, 0.68, 0.80, 0.0),
+    "Dirt": (0.52, 0.34, 0.18, 0.95, 0.0),
+    "Bark": (0.36, 0.24, 0.14, 0.92, 0.0),
+    "CanopyGreen": (0.20, 0.50, 0.18, 0.85, 0.0),
+    "CanopyLight": (0.30, 0.60, 0.22, 0.85, 0.0),
+    "Blanket": (0.25, 0.45, 0.80, 0.90, 0.0),
+    "BlanketStripe": (0.95, 0.85, 0.30, 0.90, 0.0),
+    "FlagRed": (0.80, 0.10, 0.12, 0.70, 0.0),
+    "FlagBlue": (0.12, 0.20, 0.55, 0.70, 0.0),
+    "Collider": (1.00, 0.00, 1.00, 1.00, 0.0),  # never seen: collision only
 }
 
 # Colors that glow (for lamps): name -> strength
 GLOW = {"LampGlow": 4.0}
 # Colors seen from both sides (thin surfaces like the hoop net)
-DOUBLE_SIDED = {"NetWhite"}
+DOUBLE_SIDED = {"NetWhite", "FlagRed", "FlagBlue", "SignWhite", "Blanket"}
 
 
 def material(name):
@@ -293,6 +324,16 @@ class Part:
         bpy.data.meshes.remove(tmp_mesh)
         self._add(self._faces_since(n), mat)
 
+    def profile_x(self, outline_yz, x0, x1, mat):
+        """A side outline [(y, z), ...] pushed out from x0 to x1 (ramps, jumps)."""
+        m = Matrix(((0, 0, 1, x0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+        self.prism(outline_yz, x1 - x0, mat, m)
+
+    def profile_y(self, outline_xz, y0, y1, mat):
+        """A front outline [(x, z), ...] pushed back from y0 to y1 (roofs, arches)."""
+        m = Matrix(((1, 0, 0, 0), (0, 0, 1, y0), (0, 1, 0, 0), (0, 0, 0, 1)))
+        self.prism(outline_xz, y1 - y0, mat, m)
+
     def add_child(self, part):
         self.children.append(part)
         return part
@@ -315,6 +356,15 @@ class Model:
 
     def part(self, name, pivot):
         return self.root.add_child(Part(name, pivot))
+
+    def collider(self, name="Collision"):
+        """Shapes that the bike bumps into or rides on, but never sees.
+
+        Godot turns a part whose name ends in "-colonly" into a solid
+        StaticBody3D with this exact shape (ramps you can ride up, walls you
+        can't ride through) and no visible mesh. Use simple shapes.
+        """
+        return self.root.add_child(Part(name + "-colonly"))
 
     def _build(self, part, collection, parent=None, parent_pivot=Vector()):
         mesh = bpy.data.meshes.new(part.name)
@@ -347,10 +397,16 @@ def all_objects(root):
 
 
 def bounds(root):
-    """World-space (min, max) corners of a model and its children."""
+    """World-space (min, max) corners of what you can see of a model.
+
+    Collision parts are left out, so a ramp's collision can start a little
+    under the ground without lifting the whole model.
+    """
     bpy.context.view_layer.update()
     pts = []
     for obj in all_objects(root):
+        if obj.name.endswith("-colonly"):
+            continue
         for v in obj.data.vertices:
             pts.append(obj.matrix_world @ v.co)
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
@@ -359,4 +415,5 @@ def bounds(root):
 
 
 def triangle_count(root):
-    return sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in all_objects(root))
+    return sum(sum(len(p.vertices) - 2 for p in o.data.polygons)
+               for o in all_objects(root) if not o.name.endswith("-colonly"))

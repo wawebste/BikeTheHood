@@ -57,6 +57,40 @@ collision box fits.
 "The front" is Godot's +Z, the same way the houses face. Press **R** in the
 Builder to turn a piece.
 
+## Places to discover
+
+These have ready-made scenes in `props/` and show up in the Builder under a
+new **Places** group. The store, school and treehouse are made 1.3× bigger,
+like the houses. Each one has its own collision shapes (see below), so you can
+ride up ramps, jumps, the slide and the bridge, and walls, posts and water
+stop the bike.
+
+| Model | Size (m) | Notes |
+| --- | --- | --- |
+| `playground_ground` | 10 × 8 | Wood-chip area with a border; ride in over the little ramps front and back. |
+| `swing_set` | 3.6 wide | `Swing1` and `Swing2` hang from the top bar, ready to swing. |
+| `slide` | 4.6 long, 1.5 deck | You can try to ride up the slide. |
+| `sandbox` | 3 × 3 | Sandcastle, bucket and shovel. |
+| `corner_store` | 7.6 × 6 → 10 × 8 | Awning, sign, bike rack and a soda cooler out front. |
+| `school` | 16 × 9 → 21 × 12 | Steps, bell tower, clock and a flagpole; the `Flag` part can wave. Spans about two road squares. |
+| `pond` | 10 × 7 | Arched bridge across the middle (Godot Z). Ride over the bridge; the water stops the bike. |
+| `skate_park` | 16 × 12 | Quarter pipe, funbox, kicker, rail and ledge. |
+| `bmx_dirt_jumps` | 3 × 18 | Three tabletop jumps that get bigger; start at the BMX gate. |
+| `treehouse` | 6.5 across → 8.4 | Ladder, porch, little house and a `RopeSwing` part. You can ride under the porch. |
+| `backyard_fort` | 2.6 × 2.2 | Old boards, blanket roof, KEEP OUT sign, crates and a flag. Real size. |
+
+### Collision shapes
+
+`kit.Model.collider()` makes a part named `Collision-colonly`. Godot turns
+any part whose name ends in `-colonly` into a solid StaticBody3D with exactly
+that shape and no visible mesh. Keep the shapes simple (boxes, wedges, side
+outlines). Start ramp tips a few centimeters under the ground, so the bike
+rolls onto them instead of catching on the edge.
+
+Models with collision shapes need their own scene in `props/` (copy
+`props/pond.tscn`). Otherwise **Add new models from assets/** puts a plain box
+around the whole thing.
+
 ## How it's organized
 
 ```
@@ -66,6 +100,7 @@ tools/blender/
   bth_models/
     kit.py               shapes (box, cylinder, ball, wedge, text) and the color palette
     street_details.py    one function per street detail model
+    places.py            playground, store, school, pond, skate park, ...
 ```
 
 Every model follows the same rules as the rest of `assets/`: low poly, flat

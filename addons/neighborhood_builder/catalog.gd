@@ -8,12 +8,13 @@ extends RefCounted
 ## the values in CATEGORIES.
 
 const PROPS_DIR := "res://props"
-const CATEGORIES := ["Roads", "Houses", "Trees", "Plants", "Props"]
+const CATEGORIES := ["Roads", "Houses", "Places", "Trees", "Plants", "Props"]
 
 ## Which node in the level each group's pieces go under.
 const GROUP_NODES := {
 	"Roads": "RoadGrid",
 	"Houses": "Houses",
+	"Places": "Places",
 	"Trees": "Trees",
 	"Plants": "Plants",
 	"Props": "Props",
