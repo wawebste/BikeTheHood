@@ -204,6 +204,13 @@ and `scripts/rider_rig.gd`, on the **Animator** node of `bike_player.tscn`.
 * The kid pedals: feet and pedals go around the crank while pedaling and stay
   still while coasting, and the knees bend to follow (two-bone IK).
 * The kid's hands stay on the grips, so the arms move when steering.
+* Braking hard at speed (or turning hard at top speed) skids the back tire:
+  it locks, the back end swings out, dust puffs up and dark rubber marks are
+  left on the ground. The marks fade after a while.
+* Riding into a wall faster than `crash_speed` (on the BikePlayer node) makes
+  the kid tumble off and land on their back beside the bike, which tips over.
+  After a moment with dizzy stars, the kid hops back on and you can ride again.
+  Slower bumps just stop the bike. Ramps, steps and jumps never count.
 * The kid wears a red helmet with a black spiky mohawk running front to back.
   The colors, spike count and spike height are in the **Helmet** group on the
   **Animator** node.
