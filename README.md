@@ -17,6 +17,11 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | Brake / reverse | S or ↓ | Left trigger |
 | Steer | A D or ← → | Left stick |
 | Hop | Space | A (bottom button) |
+| Look around | Mouse (click the game window first, Esc to let go) | Right stick (click it to snap back) |
+
+The camera swings back behind the bike by itself a moment after you stop
+moving it, once you're riding. Sensitivity, invert Y and the recenter timing are
+in the **Camera** group on the BikePlayer node.
 
 ## Folder layout
 

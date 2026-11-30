@@ -6,6 +6,11 @@ extends CharacterBody3D
 ## A D / Left Right = steer, Space = hop.
 ## Gamepad (Steam Deck too): right trigger = pedal, left trigger = brake,
 ## left stick = steer, A / bottom button = hop.
+##
+## Camera: click in the game window to capture the mouse, then move the mouse
+## to look around the bike (Esc lets the mouse go again). On a gamepad, use
+## the right stick, and click it to snap the camera back behind the bike.
+## After a moment without camera input, it eases back behind the bike.
 
 @export var max_speed: float = 9.0
 @export var reverse_speed: float = 2.5
@@ -20,10 +25,25 @@ extends CharacterBody3D
 @export var camera_distance: float = 4.5
 @export var camera_height: float = 2.2
 @export var camera_smoothing: float = 6.0
+## How high on the kid the camera looks at.
+@export var camera_look_height: float = 1.0
+@export var mouse_sensitivity: float = 0.25
+@export var stick_sensitivity: float = 2.5
+@export var invert_camera_y: bool = false
+## Seconds without camera input before the camera swings back behind the bike.
+@export var camera_recenter_delay: float = 1.5
+@export var camera_recenter_speed: float = 2.0
+@export_range(-30.0, 0.0) var camera_min_pitch: float = -10.0
+@export_range(10.0, 85.0) var camera_max_pitch: float = 70.0
 
 var speed: float = 0.0
 ## Steering input from -1 (right) to 1 (left), read by BikeAnimator.
 var steer_input: float = 0.0
+
+# Camera orbit, on top of the normal spot behind the bike.
+var _cam_yaw: float = 0.0  # radians around the bike
+var _cam_pitch: float = 0.0  # radians up or down from the normal angle
+var _cam_idle: float = 0.0  # seconds since the last camera input
 
 @onready var camera: Camera3D = $Camera
 
@@ -33,7 +53,7 @@ func _ready() -> void:
 	# The camera follows on its own so it can lag behind smoothly.
 	camera.top_level = true
 	camera.global_position = _camera_target()
-	camera.look_at(global_position + Vector3.UP, Vector3.UP)
+	camera.look_at(_look_point(), Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -72,14 +92,72 @@ func _physics_process(delta: float) -> void:
 		speed = signf(speed) * flat_speed
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("ui_cancel") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var y_sign: float = -1.0 if invert_camera_y else 1.0
+		_orbit_camera(-event.relative.x * mouse_sensitivity * 0.01, event.relative.y * mouse_sensitivity * 0.01 * y_sign)
+	elif event.is_action_pressed("camera_reset"):
+		_cam_yaw = 0.0
+		_cam_pitch = 0.0
+
+
 func _process(delta: float) -> void:
+	# Right stick looks around.
+	var stick := Vector2(
+		Input.get_axis("camera_left", "camera_right"),
+		Input.get_axis("camera_up", "camera_down"))
+	if stick.length() > 0.0:
+		var y_sign: float = -1.0 if invert_camera_y else 1.0
+		_orbit_camera(-stick.x * stick_sensitivity * delta, stick.y * stick_sensitivity * delta * y_sign)
+
+	# Swing back behind the bike after a moment, once riding.
+	_cam_idle += delta
+	if _cam_idle > camera_recenter_delay and absf(speed) > 0.5:
+		var ease_weight: float = clampf(camera_recenter_speed * delta, 0.0, 1.0)
+		_cam_yaw = lerp_angle(_cam_yaw, 0.0, ease_weight)
+		_cam_pitch = lerpf(_cam_pitch, 0.0, ease_weight)
+
 	var weight: float = clampf(camera_smoothing * delta, 0.0, 1.0)
 	camera.global_position = camera.global_position.lerp(_camera_target(), weight)
-	camera.look_at(global_position + Vector3.UP, Vector3.UP)
+	camera.look_at(_look_point(), Vector3.UP)
+
+
+func _orbit_camera(yaw: float, pitch: float) -> void:
+	_cam_yaw = wrapf(_cam_yaw + yaw, -PI, PI)
+	var rest: float = _rest_pitch()
+	_cam_pitch = clampf(_cam_pitch + pitch, deg_to_rad(camera_min_pitch) - rest, deg_to_rad(camera_max_pitch) - rest)
+	_cam_idle = 0.0
+
+
+func _look_point() -> Vector3:
+	return global_position + Vector3.UP * camera_look_height
+
+
+## The normal camera angle above the look point, from camera_height and camera_distance.
+func _rest_pitch() -> float:
+	return atan2(camera_height - camera_look_height, camera_distance)
 
 
 func _camera_target() -> Vector3:
-	return global_position + global_transform.basis.z * camera_distance + Vector3.UP * camera_height
+	var look: Vector3 = _look_point()
+	var back: Vector3 = global_transform.basis.z
+	back.y = 0.0
+	back = back.normalized().rotated(Vector3.UP, _cam_yaw)
+	var reach: float = Vector2(camera_distance, camera_height - camera_look_height).length()
+	var pitch: float = _rest_pitch() + _cam_pitch
+	var want: Vector3 = look + (back * cos(pitch) + Vector3.UP * sin(pitch)) * reach
+
+	# Don't let the camera go inside walls: stop it just in front of them.
+	var query := PhysicsRayQueryParameters3D.create(look, want)
+	query.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit:
+		return hit.position + (look - want).normalized() * 0.2
+	return want
 
 
 func _setup_input() -> void:
@@ -88,6 +166,12 @@ func _setup_input() -> void:
 	_add_action("bike_steer_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
 	_add_action("bike_steer_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
 	_add_action("bike_hop", [KEY_SPACE], -1, 0.0, JOY_BUTTON_A)
+	# Right stick moves the camera. The triggers are separate axes, so no clash.
+	_add_action("camera_left", [], JOY_AXIS_RIGHT_X, -1.0)
+	_add_action("camera_right", [], JOY_AXIS_RIGHT_X, 1.0)
+	_add_action("camera_up", [], JOY_AXIS_RIGHT_Y, -1.0)
+	_add_action("camera_down", [], JOY_AXIS_RIGHT_Y, 1.0)
+	_add_action("camera_reset", [], -1, 0.0, JOY_BUTTON_RIGHT_STICK)
 
 
 func _add_action(action: StringName, keys: Array, axis: int, axis_dir: float, button: int = -1) -> void:
