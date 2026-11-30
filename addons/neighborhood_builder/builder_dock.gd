@@ -1,5 +1,5 @@
 @tool
-extends VBoxContainer
+extends ScrollContainer
 ## The "Builder" panel: tools, a picture palette of props, and options.
 
 const Catalog := preload("catalog.gd")
@@ -50,10 +50,22 @@ var _thumb_camera: Camera3D
 var _thumb_holder: Node3D
 
 
+## Everything in the panel lives in this box, inside a scroll area, so the
+## whole panel scrolls on small screens (like a Steam Deck).
+var _box: VBoxContainer
+
+
 func _init() -> void:
 	name = "Builder"
 	custom_minimum_size = Vector2(220, 0)
-	add_theme_constant_override("separation", 6)
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	follow_focus = true
+	_box = VBoxContainer.new()
+	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.add_theme_constant_override("separation", 6)
+	add_child(_box)
 	_build_ui()
 
 
@@ -61,7 +73,7 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "Neighborhood Builder"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	_box.add_child(title)
 
 	# Tool buttons
 	var tools := GridContainer.new()
@@ -80,7 +92,7 @@ func _build_ui() -> void:
 		(hill_tools if i >= FIRST_HILL_MODE else tools).add_child(b)
 		_mode_buttons.append(b)
 	_mode_buttons[0].button_pressed = true
-	add_child(tools)
+	_box.add_child(tools)
 
 	# Group filter
 	_category = OptionButton.new()
@@ -88,19 +100,22 @@ func _build_ui() -> void:
 	for c in Catalog.CATEGORIES:
 		_category.add_item(c)
 	_category.item_selected.connect(func(_i): _apply_filter())
-	add_child(_category)
+	_box.add_child(_category)
 
 	# Palette
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 200)
+	# Tall enough to show a few rows; the list scrolls by itself, and the
+	# panel scrolls around it when the screen is small.
+	var ui_scale := EditorInterface.get_editor_scale() if Engine.is_editor_hint() else 1.0
+	_list.custom_minimum_size = Vector2(0, 280 * ui_scale)
 	_list.max_columns = 0
 	_list.same_column_width = true
 	_list.icon_mode = ItemList.ICON_MODE_TOP
 	_list.fixed_icon_size = Vector2i(THUMB_SIZE, THUMB_SIZE)
 	_list.fixed_column_width = THUMB_SIZE + 12
 	_list.item_selected.connect(_on_item_selected)
-	add_child(_list)
+	_box.add_child(_list)
 
 	# Turn buttons
 	var turn := HBoxContainer.new()
@@ -114,7 +129,7 @@ func _build_ui() -> void:
 	right.pressed.connect(func(): rotate_pressed.emit(-1))
 	turn.add_child(left)
 	turn.add_child(right)
-	add_child(turn)
+	_box.add_child(turn)
 
 	# Options
 	var grid := GridContainer.new()
@@ -141,35 +156,35 @@ func _build_ui() -> void:
 	_spacing.suffix = "m"
 	_spacing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(_spacing)
-	add_child(grid)
+	_box.add_child(grid)
 
 	_mix = CheckBox.new()
 	_mix.text = "Mix it up"
 	_mix.tooltip_text = "When painting, each piece gets a random turn and a slightly different size. Not used for roads or houses."
 	_mix.button_pressed = true
-	add_child(_mix)
+	_box.add_child(_mix)
 	_random_pick = CheckBox.new()
 	_random_pick.text = "Random from group"
 	_random_pick.tooltip_text = "When painting trees, plants or props, pick a random one from the same group each time."
-	add_child(_random_pick)
+	_box.add_child(_random_pick)
 
 	var keys := Label.new()
 	keys.text = "In the 3D view: R turns, Shift+R turns back, Esc stops. Ctrl+Z undoes."
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.modulate = Color(1, 1, 1, 0.7)
-	add_child(keys)
+	_box.add_child(keys)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(_status)
+	_box.add_child(_status)
 
-	add_child(HSeparator.new())
+	_box.add_child(HSeparator.new())
 
 	var hills_label := Label.new()
 	hills_label.text = "Hills"
 	hills_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(hills_label)
-	add_child(hill_tools)
+	_box.add_child(hills_label)
+	_box.add_child(hill_tools)
 	var hill_grid := GridContainer.new()
 	hill_grid.columns = 2
 	var brush_label := Label.new()
@@ -195,31 +210,31 @@ func _build_ui() -> void:
 	_strength.suffix = "m"
 	_strength.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hill_grid.add_child(_strength)
-	add_child(hill_grid)
+	_box.add_child(hill_grid)
 	var hilly_btn := Button.new()
 	hilly_btn.text = "Make this level's ground hilly"
 	hilly_btn.tooltip_text = "Swaps flat ground for ground you can shape. New neighborhoods already have it."
 	hilly_btn.pressed.connect(func(): add_terrain_requested.emit())
-	add_child(hilly_btn)
+	_box.add_child(hilly_btn)
 
-	add_child(HSeparator.new())
+	_box.add_child(HSeparator.new())
 
 	var new_btn := Button.new()
 	new_btn.text = "New neighborhood..."
 	new_btn.tooltip_text = "Makes a new level with grass, sky, sun and the bike, ready to build in."
 	new_btn.pressed.connect(_ask_level_name)
-	add_child(new_btn)
+	_box.add_child(new_btn)
 
 	var make_btn := Button.new()
 	make_btn.text = "Add new models from assets/"
 	make_btn.tooltip_text = "For every .glb in assets/ that isn't in the palette yet, make a prop scene (sits on the ground, has collision)."
 	make_btn.pressed.connect(func(): make_props_requested.emit())
-	add_child(make_btn)
+	_box.add_child(make_btn)
 
 	var refresh := Button.new()
 	refresh.text = "Refresh palette"
 	refresh.pressed.connect(refresh_catalog)
-	add_child(refresh)
+	_box.add_child(refresh)
 
 	# Name dialog for new levels
 	_name_dialog = ConfirmationDialog.new()
@@ -235,7 +250,7 @@ func _build_ui() -> void:
 	_name_dialog.add_child(box)
 	_name_dialog.register_text_enter(_name_edit)
 	_name_dialog.confirmed.connect(func(): new_level_requested.emit(_name_edit.text))
-	add_child(_name_dialog)
+	_box.add_child(_name_dialog)
 
 	# Off-screen 3D view used to take palette pictures
 	_thumb_viewport = SubViewport.new()
@@ -259,7 +274,7 @@ func _build_ui() -> void:
 	_thumb_viewport.add_child(_thumb_camera)
 	_thumb_holder = Node3D.new()
 	_thumb_viewport.add_child(_thumb_holder)
-	add_child(_thumb_viewport)
+	_box.add_child(_thumb_viewport)
 
 
 # --- Public -----------------------------------------------------------------
