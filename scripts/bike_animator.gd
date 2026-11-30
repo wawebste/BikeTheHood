@@ -46,7 +46,7 @@ extends Node
 @export var spike_color: Color = Color(0.05, 0.05, 0.05)
 ## How many mohawk spikes run along the helmet, front to back. 0 for none.
 @export_range(0, 20) var spike_count: int = 7
-@export var spike_height: float = 0.09
+@export var spike_height: float = 0.12
 
 var _front_wheel: Node3D
 var _rear_wheel: Node3D
