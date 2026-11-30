@@ -177,7 +177,7 @@ func style_helmet(helmet_color: Color, spike_color: Color, spike_count: int, spi
 	var spike_mat := StandardMaterial3D.new()
 	spike_mat.albedo_color = spike_color
 	spike_mat.roughness = 0.6
-	var base_radius: float = box.size.x * 0.11
+	var base_radius: float = box.size.x * 0.17
 
 	# Spread the spikes over the middle 80% of the helmet, back to front.
 	for i in spike_count:
