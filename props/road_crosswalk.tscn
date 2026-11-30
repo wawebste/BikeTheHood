@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/road_crosswalk.glb" id="1_7p455"]
+
+[node name="road_crosswalk" type="Node3D"]
+metadata/footprint_cells = 1
+
+[node name="Model" parent="." instance=ExtResource("1_7p455")]
+transform = Transform3D(3, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0)

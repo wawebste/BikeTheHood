@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/fence_picket_gate.glb" id="1_bb8jv"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fm1t7"]
+size = Vector3(2.12, 1.16, 0.12)
+
+[node name="fence_picket_gate" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_bb8jv")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
+shape = SubResource("BoxShape3D_fm1t7")

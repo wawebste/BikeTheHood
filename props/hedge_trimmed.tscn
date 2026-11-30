@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/hedge_trimmed.glb" id="1_npot8"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wkel3"]
+size = Vector3(2.01146, 1.021, 0.742908)
+
+[node name="hedge_trimmed" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_npot8")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.00573194, 0.5105, 0)
+shape = SubResource("BoxShape3D_wkel3")

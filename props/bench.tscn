@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/bench.glb" id="1_pr883"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ft8n2"]
+size = Vector3(1.8, 0.895364, 0.588014)
+
+[node name="bench" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_pr883")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.447682, -0.024007)
+shape = SubResource("BoxShape3D_ft8n2")
