@@ -18,6 +18,8 @@ extends RefCounted
 
 ## Every rider part, wrapped in this pivot. Moves with the body transform.
 var body: Node3D
+## The kid's helmet (rides on the body), or null if the model has none.
+var helmet: MeshInstance3D
 var legs_ok: bool = false
 var arms_ok: bool = false
 
@@ -26,6 +28,7 @@ var _body_rest: Transform3D
 var _crank_center: Vector3
 var _legs: Array[Dictionary] = []
 var _arms: Array[Dictionary] = []
+var _helmet_piece: Dictionary = {}
 
 
 ## frame: the merged BikeFrameAndKid mesh. Its rider surfaces are removed.
@@ -135,10 +138,15 @@ func build(frame: MeshInstance3D, prefix: String) -> bool:
 		chain["pedal_nodes"] = []
 		for pedal in chain.get("pedals", []):
 			chain.pedal_nodes.append(_add_piece(parent, pedal, "Pedal"))
+	var helmet_pieces: Array = rider.get("Helmet", [])
 	for piece in all_rider:
 		if not moving.has(piece):
-			var n := _add_piece(body, piece, "Rider")
+			var is_helmet: bool = helmet_pieces.has(piece)
+			var n := _add_piece(body, piece, "Helmet" if is_helmet else "Rider")
 			n.transform = _body_rest.affine_inverse() * _frame_xform
+			if is_helmet and helmet == null:
+				helmet = n
+				_helmet_piece = piece
 
 	for piece in bike_pieces:
 		bike_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece.arrays)
@@ -147,6 +155,61 @@ func build(frame: MeshInstance3D, prefix: String) -> bool:
 	for i in bike_mesh.get_surface_count():
 		frame.set_surface_override_material(i, null)
 	return true
+
+
+## Paints the helmet and adds a row of spikes along its top, front to back,
+## like a mohawk. The spikes are children of the helmet, so they follow the
+## head through every bob, lean and squash.
+func style_helmet(helmet_color: Color, spike_color: Color, spike_count: int, spike_height: float) -> void:
+	if helmet == null:
+		return
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = helmet_color
+	paint.roughness = 0.45
+	helmet.material_override = paint
+	if spike_count <= 0:
+		return
+
+	var verts: PackedVector3Array = _helmet_piece.arrays[Mesh.ARRAY_VERTEX]
+	var box: AABB = _helmet_piece.aabb
+	var center: Vector3 = box.get_center()
+	var mid_x: float = center.x
+	var spike_mat := StandardMaterial3D.new()
+	spike_mat.albedo_color = spike_color
+	spike_mat.roughness = 0.6
+	var base_radius: float = box.size.x * 0.11
+
+	# Spread the spikes over the middle 80% of the helmet, back to front.
+	for i in spike_count:
+		var t: float = (float(i) + 0.5) / float(spike_count)
+		var z: float = lerpf(box.position.z + box.size.z * 0.1, box.end.z - box.size.z * 0.1, t)
+		# Highest helmet point near the center line at this depth.
+		var top := Vector3(mid_x, -INF, z)
+		var band: float = box.size.z / float(spike_count)
+		for v in verts:
+			if absf(v.x - mid_x) < box.size.x * 0.2 and absf(v.z - z) < band and v.y > top.y:
+				top.y = v.y
+		if top.y == -INF:
+			continue
+		# Taller in the middle, shorter at the ends.
+		var h: float = spike_height * lerpf(0.65, 1.0, sin(t * PI))
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = base_radius
+		cone.height = h
+		cone.radial_segments = 4
+		cone.rings = 0
+		cone.material = spike_mat
+		var spike := MeshInstance3D.new()
+		spike.name = "Spike%d" % i
+		spike.mesh = cone
+		# Point straight out from the helmet's center, sunk a little into the shell.
+		var out: Vector3 = Vector3(0.0, top.y - center.y, z - center.z).normalized()
+		var side := Vector3.RIGHT
+		var fwd: Vector3 = side.cross(out).normalized()
+		var base: Vector3 = top - out * base_radius * 0.6
+		spike.transform = Transform3D(Basis(side, out, fwd), base + out * h * 0.5)
+		helmet.add_child(spike)
 
 
 ## Where the upper body pivots, in bike space (on the seat).

@@ -199,6 +199,9 @@ and `scripts/rider_rig.gd`, on the **Animator** node of `bike_player.tscn`.
 * The kid pedals: feet and pedals go around the crank while pedaling and stay
   still while coasting, and the knees bend to follow (two-bone IK).
 * The kid's hands stay on the grips, so the arms move when steering.
+* The kid wears a red helmet with a black spiky mohawk running front to back.
+  The colors, spike count and spike height are in the **Helmet** group on the
+  **Animator** node.
 * The kid bobs and sways a little while pedaling, leans into turns, tucks
   forward at speed, and squashes down on landing.
 
