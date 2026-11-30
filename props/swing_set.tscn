@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/swing_set.glb" id="1_model"]
+
+[node name="swing_set" type="Node3D"]
+metadata/builder_category = "Places"
+
+[node name="Model" parent="." instance=ExtResource("1_model")]

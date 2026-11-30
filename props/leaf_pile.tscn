@@ -1,0 +1,69 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/leaf_pile.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/leaf_pile.glb" id="2_model"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_trigger"]
+height = 1.2
+radius = 0.75
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_leaf"]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+roughness = 0.8
+
+[sub_resource type="QuadMesh" id="QuadMesh_leaf"]
+material = SubResource("StandardMaterial3D_leaf")
+size = Vector2(0.14, 0.09)
+
+[sub_resource type="Gradient" id="Gradient_colors"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.3, 0.55, 0.8)
+colors = PackedColorArray(0.96, 0.56, 0.16, 1, 0.86, 0.26, 0.12, 1, 0.98, 0.84, 0.3, 1, 0.62, 0.4, 0.2, 1)
+
+[sub_resource type="Curve" id="Curve_shrink"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.75, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[node name="leaf_pile" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="Trigger" type="Area3D" parent="."]
+monitorable = false
+
+[node name="Shape" type="CollisionShape3D" parent="Trigger"]
+position = Vector3(0, 0.6, 0)
+shape = SubResource("CylinderShape3D_trigger")
+
+[node name="Burst" type="CPUParticles3D" parent="."]
+position = Vector3(0, 0.3, 0)
+emitting = false
+amount = 60
+lifetime = 2.6
+one_shot = true
+explosiveness = 0.9
+randomness = 0.5
+mesh = SubResource("QuadMesh_leaf")
+emission_shape = 3
+emission_box_extents = Vector3(0.6, 0.15, 0.6)
+direction = Vector3(0, 1, 0)
+spread = 55.0
+gravity = Vector3(0, -3.5, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 4.0
+angular_velocity_min = -300.0
+angular_velocity_max = 300.0
+damping_min = 1.5
+damping_max = 3.0
+angle_min = -180.0
+angle_max = 180.0
+scale_amount_min = 0.7
+scale_amount_max = 1.4
+scale_amount_curve = SubResource("Curve_shrink")
+color_initial_ramp = SubResource("Gradient_colors")

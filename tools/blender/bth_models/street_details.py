@@ -14,6 +14,8 @@ Names matter: the builder sorts models into groups by their file name, so
 import math
 
 from . import model
+from mathutils import Matrix, Vector
+
 from .kit import at
 
 G = "street"
@@ -62,7 +64,8 @@ def stop_sign(m):
 @model("road_crosswalk", G, "Straight road tile with a zebra crossing. Same layout as road_straight (4 m, stretched to the 12 m road grid by the builder). Road runs north-south.")
 def road_crosswalk(m):
     # Copies road_straight.glb: asphalt top at 0.05, sidewalks from x=1.3 to 2
-    # with their tops at 0.17, yellow center line. Heights don't get stretched.
+    # with their tops at 0.17. Heights don't get stretched. No painted lines
+    # (Billy took them off the streets), just the zebra stripes.
     p = m.root
     p.box((-2, -2, -0.05), (2, 2, 0.05), "Asphalt")
     for s in (-1, 1):
@@ -71,9 +74,6 @@ def road_crosswalk(m):
         for y in (-1.0, 0.0, 1.0):
             p.box((min(s * 1.33, s * 1.97), y - 0.004, 0.17), (max(s * 1.33, s * 1.97), y + 0.004, 0.172),
                   "ConcreteJoint")
-    # Yellow center line stops at the crossing
-    p.box((-0.05, -1.55, 0.04), (0.05, -0.62, 0.06), "RoadLine")
-    p.box((-0.05, 0.62, 0.04), (0.05, 1.55, 0.06), "RoadLine")
     # Zebra stripes (x3 once stretched: about 0.45 m wide, 2.7 m long)
     stripe, gap = 0.15, 0.115
     count = 9
@@ -82,9 +82,6 @@ def road_crosswalk(m):
     for _ in range(count):
         p.box((x, -0.45, 0.05), (x + stripe, 0.45, 0.056), "CrosswalkWhite")
         x += stripe + gap
-    # White stop lines before the crossing
-    p.box((-1.25, -0.58, 0.05), (1.25, -0.53, 0.056), "CrosswalkWhite")
-    p.box((-1.25, 0.53, 0.05), (1.25, 0.58, 0.056), "CrosswalkWhite")
     return m
 
 
@@ -394,4 +391,32 @@ def lemonade_stand(m):
     for i, x in enumerate((0.05, 0.2, 0.35)):
         p.cylinder((x, y0 + 0.12, 0.95), 0.035, 0.1, "CupRed" if i != 1 else "SignBlue",
                    segments=8, radius_top=0.045)
+    return m
+
+
+# --- Fall leaves ----------------------------------------------------------------------
+
+LEAF_COLORS = ["LeafOrange", "LeafRed", "LeafYellow", "LeafOrange", "LeafBrown"]
+LEAF_SHAPE = [(0.0, -0.07), (0.035, -0.02), (0.03, 0.03), (0.0, 0.07), (-0.03, 0.03), (-0.035, -0.02)]
+
+
+@model("leaf_pile", G, "A heap of fall leaves, 1.6 m across. Use props/leaf_pile.tscn in the game: the leaves scatter when the bike rides through.")
+def leaf_pile(m):
+    p = m.root
+    r = m.rand
+    R, H = 0.8, 0.42
+    # Leafy mound underneath, then lots of loose leaves lying on it
+    p.dome((0, 0, 0), R, "LeafBrown", scale=(1.0, 1.0, H / R), detail=2)
+    for i in range(190):
+        a = r.uniform(0, 2 * math.pi)
+        d = R * math.sqrt(r.uniform(0, 1)) * 0.97
+        x, y = d * math.cos(a), d * math.sin(a)
+        z = H * math.sqrt(max(0.0, 1 - (d / R) ** 2)) + 0.006
+        size = r.uniform(1.2, 2.0)
+        shape = [(sx * size, sy * size) for sx, sy in LEAF_SHAPE]
+        # Lie flat on the heap: turn the leaf to face out from its surface
+        normal = Vector((x / R ** 2, y / R ** 2, max(z, 0.02) / H ** 2)).normalized()
+        lie = Vector((0, 0, 1)).rotation_difference(normal).to_matrix().to_4x4()
+        xf = Matrix.Translation((x, y, z)) @ lie @ at(rx=r.uniform(-12, 12), rz=r.uniform(0, 360))
+        p.prism(shape, 0.004, LEAF_COLORS[i % len(LEAF_COLORS)], xf)
     return m
