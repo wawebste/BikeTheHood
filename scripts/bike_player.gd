@@ -45,6 +45,13 @@ var _cam_yaw: float = 0.0  # radians around the bike
 var _cam_pitch: float = 0.0  # radians up or down from the normal angle
 var _cam_idle: float = 0.0  # seconds since the last camera input
 
+# The physics runs 60 times a second, but screens often draw faster (120 Hz,
+# 144 Hz...). To keep the bike and camera smooth, the visible bike is moved
+# every drawn frame to a point between the last two physics positions.
+var _smooth: Node3D
+var _prev_xform: Transform3D
+var _curr_xform: Transform3D
+
 @onready var camera: Camera3D = $Camera
 
 
@@ -52,6 +59,16 @@ func _ready() -> void:
 	_setup_input()
 	# The camera follows on its own so it can lag behind smoothly.
 	camera.top_level = true
+	_prev_xform = global_transform
+	_curr_xform = global_transform
+	_smooth = Node3D.new()
+	_smooth.name = "Smooth"
+	_smooth.top_level = true
+	add_child(_smooth)
+	_smooth.global_transform = global_transform
+	var lean := get_node_or_null("Lean")
+	if lean:
+		lean.reparent(_smooth, false)
 	camera.global_position = _camera_target()
 	camera.look_at(_look_point(), Vector3.UP)
 
@@ -91,6 +108,9 @@ func _physics_process(delta: float) -> void:
 	if flat_speed < absf(speed):
 		speed = signf(speed) * flat_speed
 
+	_prev_xform = _curr_xform
+	_curr_xform = global_transform
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -121,7 +141,11 @@ func _process(delta: float) -> void:
 		_cam_yaw = lerp_angle(_cam_yaw, 0.0, ease_weight)
 		_cam_pitch = lerpf(_cam_pitch, 0.0, ease_weight)
 
-	var weight: float = clampf(camera_smoothing * delta, 0.0, 1.0)
+	# Place the visible bike between the last two physics steps.
+	var frac: float = Engine.get_physics_interpolation_fraction()
+	_smooth.global_transform = _prev_xform.interpolate_with(_curr_xform, frac)
+
+	var weight: float = 1.0 - exp(-camera_smoothing * delta)
 	camera.global_position = camera.global_position.lerp(_camera_target(), weight)
 	camera.look_at(_look_point(), Vector3.UP)
 
@@ -133,8 +157,10 @@ func _orbit_camera(yaw: float, pitch: float) -> void:
 	_cam_idle = 0.0
 
 
+## Where the camera looks: the smoothed bike, at kid height.
 func _look_point() -> Vector3:
-	return global_position + Vector3.UP * camera_look_height
+	var at: Vector3 = _smooth.global_position if _smooth else global_position
+	return at + Vector3.UP * camera_look_height
 
 
 ## The normal camera angle above the look point, from camera_height and camera_distance.
@@ -144,7 +170,7 @@ func _rest_pitch() -> float:
 
 func _camera_target() -> Vector3:
 	var look: Vector3 = _look_point()
-	var back: Vector3 = global_transform.basis.z
+	var back: Vector3 = (_smooth.global_transform.basis if _smooth else global_transform.basis).z
 	back.y = 0.0
 	back = back.normalized().rotated(Vector3.UP, _cam_yaw)
 	var reach: float = Vector2(camera_distance, camera_height - camera_look_height).length()
