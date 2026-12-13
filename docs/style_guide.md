@@ -20,6 +20,14 @@ nothing realistic.
 | Craftsman houses in slate blue, sage and cream with crisp white trim | `house_craftsman_blue` and `house_craftsman_sage`: big front gable, white tapered columns on stone piers, porch railings, and stairs up a raised front yard. Other house sidings made deeper so the white trim pops |
 | Stacked stone walls and raised garden beds along the yards | `stone_wall` and `stone_planter` |
 | Leaves scattered in the gutter, on the lawns and on the sidewalk | `leaf_litter` patches, plus the leaf piles you can ride through |
+| Leaves blown into drifts against the curb | `leaf_drift` along the gutters |
+| Square sidewalk slabs with dark seams, some lighter than others | Seams every 1.5 m on every straight road (`sidewalk_joints`, part of `props/road_straight.tscn`) |
+| Black metal mailbox on a post with a curly bracket | `mailbox_black` (half the mailboxes on the test street) |
+| Storm drain in the curb, river rocks and slate stepping stones | `storm_drain`, `river_rock_strip` |
+| Low junipers, little dark evergreen cones, dusty miller beds | `shrub_juniper_groundcover`, `shrub_cone_evergreen`, `flower_bed_dusty_miller` |
+| String lights wrapped around the street tree trunks, and trees that aren't all the same | `tree_street_oak_lights` and the half-bare `tree_street_oak_bare`, mixed in with the street oaks |
+| Pickups and a white car parked along the curb, a utility pole down the street | `car_pickup_black`, `car_pickup_red`, `car_sedan_white`, `utility_pole` |
+| A breezy day: branches moving, a few leaves coming down | Leaf clumps sway (Season node, **Wind**), and a `FallingLeaves` node drops leaves around the camera |
 
 ## Palette
 
@@ -93,6 +101,24 @@ runs on a smaller machine. Press **F7** in the game to switch; it's saved.
 The fog, glow and color grade stay on at every quality, so the game always
 has the same feel. If you add a new look, give it the same settings as
 `autumn_overcast.tres` and the Graphics node handles the rest.
+
+## Wind and falling leaves
+
+![Photo details before and after](images/photo_details_before_after.jpg)
+
+- **Swaying trees.** The Season node swaps every tree's leaf materials for
+  `shaders/leaf_sway.gdshader` with the same color, so the canopies rock
+  slowly and flutter a little. Trunks don't move. Turn it off with **Wind**
+  on the Season node, or change **Wind Strength** (meters the top of a tree
+  moves). New tree leaf materials go in the `LEAVES` list in
+  `scripts/season.gd`.
+- **Falling leaves.** A `FallingLeaves` node (`scripts/falling_leaves.gd`)
+  follows the camera and drops about 150 leaves at a time in autumn colors.
+  It stops in summer. Change **Leaves**, **Fall Speed** and **Breeze** in the
+  Inspector.
+
+Both are cheap enough for the Steam Deck: the leaves are 2 triangles each and
+drawn by the GPU, and the sway is a few lines in a shader.
 
 ## Shapes and materials
 

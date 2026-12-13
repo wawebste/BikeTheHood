@@ -91,6 +91,33 @@ Pieces that make a street look like the autumn reference photo (see
 | `stone_planter` | 4 × 1.6 | Plants | Raised bed: stone front wall, mulch, a shrub, silvery plants and grass clumps. |
 | `leaf_litter` | 3 × 2 | Plants | Leaves lying flat. No collision. Paint lots of them in the gutters, on lawns and under trees. |
 
+## Photo street details
+
+![The new details on the test street](../../docs/images/photo_details_before_after.jpg)
+
+The smaller things from the reference photo that make the street feel lived
+in (`bth_models/photo_street.py`). All have ready-made scenes in `props/`.
+
+| Model | Size (m) | Builder group | Notes |
+| --- | --- | --- | --- |
+| `mailbox_black` | 1.4 tall | Props | Black metal box on a post with a curly bracket. Door faces the front. |
+| `car_sedan_white` | 4.7 long → 6.1 | Props | Parked car. Made 1.3× bigger, like the station wagon. |
+| `car_pickup_black`, `car_pickup_red` | 5.8 long → 7.5 | Props | Parked pickups with an open bed. |
+| `utility_pole` | 9 tall → 11.8 | Props | Wooden pole, crossarm, transformer. Crossarm runs left-right, so the wires go along the street when it faces the road. |
+| `storm_drain` | 1.5 wide | Props | Grate in the gutter plus a slot in the curb. The origin is the curb face; the front (Godot +Z) points at the road. No collision. |
+| `leaf_drift` | 4 long | Plants | Leaves blown into a low drift. Lay it in the gutter with its back against the curb. No collision. |
+| `river_rock_strip` | 4 × 0.7 | Plants | River rocks and two slate stepping stones. No collision. |
+| `shrub_cone_evergreen` | 1.3 tall | Plants | Little dark conifer, like the ones by the porch stairs. |
+| `shrub_juniper_groundcover` | 3 × 1.8 | Plants | Low spreading juniper. Flat enough to ride over. |
+| `flower_bed_dusty_miller` | 3 × 1.4 | Plants | Mulch bed with silvery dusty miller, liriope and a small evergreen. |
+| `tree_street_oak_bare` | 11 tall → 14.3 | Trees | Taller, thinner street tree that has dropped half its leaves. |
+| `tree_street_oak_lights` | 10.6 tall → 13.8 | Trees | The street oak with string lights wrapped round the trunk. |
+| `sidewalk_joints` | 12 × 12 | (none) | Seams between sidewalk slabs. Already part of `props/road_straight.tscn`, so every straight road has them. |
+
+The flat ones (leaves, rocks, drains, juniper, beds, sidewalk seams) use
+`scripts/no_shadow.gd`, so they don't cast shadows. Nobody can see those
+shadows, and skipping them keeps the game smooth on a Steam Deck.
+
 ## Craftsman houses
 
 ![Craftsman house on the test street](../../docs/images/craftsman_house.jpg)
@@ -135,6 +162,8 @@ tools/blender/
     street_details.py    one function per street detail model
     places.py            playground, store, school, pond, skate park, ...
     autumn_street.py     street tree, stone wall, stone planter, leaf litter
+    craftsman.py         craftsman houses with their front yards
+    photo_street.py      mailbox, cars, drains, leaf drifts, rocks, shrubs, more street trees
 ```
 
 Every model follows the same rules as the rest of `assets/`: low poly, flat

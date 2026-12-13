@@ -1,9 +1,15 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/road_straight.glb" id="1_model"]
+[ext_resource type="PackedScene" path="res://assets/sidewalk_joints.glb" id="2_joints"]
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="3_no_shadow"]
 
 [node name="road_straight" type="Node3D"]
 metadata/footprint_cells = 1
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
 scale = Vector3(3, 1, 3)
+
+[node name="SidewalkJoints" parent="." instance=ExtResource("2_joints")]
+script = ExtResource("3_no_shadow")
+position = Vector3(0, 0.171, 0)

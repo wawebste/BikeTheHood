@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/road_grid.gd" id="1_roadgrid"]
 [ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="3_terrain"]
 [ext_resource type="Environment" path="res://looks/autumn_overcast.tres" id="4_env"]
 [ext_resource type="Script" path="res://scripts/season.gd" id="5_season"]
+[ext_resource type="Script" path="res://scripts/falling_leaves.gd" id="6_leaves"]
 
 [node name="Neighborhood" type="Node3D"]
 
@@ -37,6 +38,9 @@ script = ExtResource("1_roadgrid")
 [node name="Plants" type="Node3D" parent="."]
 
 [node name="Props" type="Node3D" parent="."]
+
+[node name="FallingLeaves" type="GPUParticles3D" parent="."]
+script = ExtResource("6_leaves")
 
 [node name="BikePlayer" parent="." instance=ExtResource("2_player")]
 position = Vector3(0, 0.1, 0)
