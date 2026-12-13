@@ -1,7 +1,7 @@
 """Photo street: the smaller things from the reference photo
 (docs/style_guide.md) that make the street feel lived in: a black metal
 mailbox, parked cars, storm drains, leaf drifts in the gutter, river-rock
-strips, sidewalk joints, low evergreens, a utility pole and a few more kinds
+strips, low evergreens, a utility pole and a few more kinds
 of street tree.
 
 Coordinates are Blender's: X is left/right, -Y is the FRONT (Godot +Z), Z is up.
@@ -22,8 +22,6 @@ G = "photo"
 # Colors for this group (linear, like kit.PALETTE). sRGB in the comments.
 PALETTE.update({
     "MailboxBlack": (0.018, 0.018, 0.02, 0.45, 0.5),     # 0.14 0.14 0.15
-    "SlabJoint": (0.13, 0.12, 0.10, 0.95, 0.0),          # dark seam 0.40 0.38 0.35
-    "SlabLight": (0.42, 0.40, 0.36, 0.85, 0.0),          # lighter slab 0.68 0.67 0.63
     "GrateIron": (0.03, 0.03, 0.03, 0.6, 0.6),
     "DrainHole": (0.005, 0.005, 0.005, 1.0, 0.0),
     "RockBed": (0.07, 0.06, 0.045, 0.98, 0.0),           # dark soil
@@ -89,33 +87,6 @@ def mailbox_black(m):
     for (y, z, rad) in ((-0.2, 0.98, 0.06), (-0.07, 0.86, 0.045), (0.02, 0.98, 0.035)):
         p.ring((0, 0, 0), rad, 0.009, "MailboxBlack", segments=10, sides=3,
                xf=at(0, y, z, ry=90))
-    return m
-
-
-# --- Sidewalk joints -----------------------------------------------------------------
-
-@model("sidewalk_joints", G, "Seams between the sidewalk slabs for a 12 m road_straight. props/road_straight.tscn already has them; no need to place.")
-def sidewalk_joints(m):
-    """Lies on top of the sidewalks of a 12 m straight road (sidewalks at
-    3.95 .. 6.0 m each side). Thin dark seams every 1.5 m and a few slabs a
-    shade lighter."""
-    p = m.root
-    r = m.rand
-    half = 6.0
-    for side in (-1, 1):
-        x0, x1 = 3.98, 5.98
-        if side < 0:
-            x0, x1 = -x1, -x0
-        y = -half
-        while y < half - 0.01:
-            # Tinted slab now and then (a hair below the seams)
-            roll = r.random()
-            if roll < 0.3:
-                p.box((x0 + 0.02, y + 0.02, 0), (x1 - 0.02, y + 1.48, 0.002), "SlabLight")
-            # The seam across the sidewalk at the slab's start
-            if y > -half + 0.01:
-                p.box((x0, y - 0.018, 0.0005), (x1, y + 0.018, 0.0035), "SlabJoint")
-            y += 1.5
     return m
 
 
@@ -316,7 +287,7 @@ def tree_street_oak_lights(m):
                     at(mid.x, mid.y, mid.z, ry=-pitch, rz=yaw))
             if i % 2 == 0:
                 out = Vector((math.cos(a), math.sin(a), 0)) * 0.02
-                p.block((0.03, 0.03, 0.04), "BulbWarm", at(*(pt + out)))
+                p.block((0.05, 0.05, 0.065), "BulbWarm", at(*(pt + out)))
         prev = pt
     return m
 

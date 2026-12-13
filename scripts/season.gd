@@ -165,7 +165,9 @@ func _apply(mi: MeshInstance3D) -> void:
 		if base is BaseMaterial3D:
 			var mat_name := base.resource_name
 			var sways := wind and mat_name in LEAVES
-			if table.has(mat_name) or sways:
+			if mat_name == "DevilStripGrass":  # the grass strip in the road tiles matches the terrain
+				override = _recolored(base, autumn_grass if season == Kind.AUTUMN else summer_grass).get_rid()
+			elif table.has(mat_name) or sways:
 				override = _recolored(base, table.get(mat_name, base.albedo_color), sways).get_rid()
 		# Set straight on the renderer, so nothing gets saved into the scenes.
 		RenderingServer.instance_set_surface_override_material(mi.get_instance(), s, override)

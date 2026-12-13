@@ -12,3 +12,11 @@ size = Vector3(0.4, 5.2, 0.4)
 [node name="Collision" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
 shape = SubResource("BoxShape3D_m0cvp")
+
+[node name="NightLight" type="OmniLight3D" parent="." groups=["night_lights"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.55, 1.45)
+visible = false
+light_color = Color(1, 0.82, 0.55, 1)
+light_energy = 0.0
+omni_range = 11.0
+omni_attenuation = 1.4

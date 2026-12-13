@@ -61,30 +61,6 @@ def stop_sign(m):
 
 # --- Road, sidewalk and yard surfaces --------------------------------------------
 
-@model("road_crosswalk", G, "Straight road tile with a zebra crossing. Same layout as road_straight (4 m, stretched to the 12 m road grid by the builder). Road runs north-south.")
-def road_crosswalk(m):
-    # Copies road_straight.glb: asphalt top at 0.05, sidewalks from x=1.3 to 2
-    # with their tops at 0.17. Heights don't get stretched. No painted lines
-    # (Billy took them off the streets), just the zebra stripes.
-    p = m.root
-    p.box((-2, -2, -0.05), (2, 2, 0.05), "Asphalt")
-    for s in (-1, 1):
-        p.box((min(s * 1.3, s * 2.0), -2, -0.05), (max(s * 1.3, s * 2.0), 2, 0.17), "Concrete")
-        # Faint sidewalk joints, like the slabs in real sidewalks
-        for y in (-1.0, 0.0, 1.0):
-            p.box((min(s * 1.33, s * 1.97), y - 0.004, 0.17), (max(s * 1.33, s * 1.97), y + 0.004, 0.172),
-                  "ConcreteJoint")
-    # Zebra stripes (x3 once stretched: about 0.45 m wide, 2.7 m long)
-    stripe, gap = 0.15, 0.115
-    count = 9
-    total = count * stripe + (count - 1) * gap
-    x = -total / 2
-    for _ in range(count):
-        p.box((x, -0.45, 0.05), (x + stripe, 0.45, 0.056), "CrosswalkWhite")
-        x += stripe + gap
-    return m
-
-
 @model("sidewalk_tile", G, "2 x 2 m concrete path piece, 10 cm thick. Snaps edge to edge with the builder's 2 m snap. Flat, so the bike rides over it.")
 def sidewalk_tile(m):
     p = m.root
