@@ -25,9 +25,9 @@ from mathutils import Matrix, Vector
 PALETTE = {
     # Matches existing models
     "Asphalt": (0.14, 0.15, 0.17, 0.90, 0.0),
-    "Concrete": (0.58, 0.58, 0.56, 0.85, 0.0),
+    "Concrete": (0.37, 0.35, 0.31, 0.85, 0.0),  # warm grey (docs/style_guide.md)
     "RoadLine": (0.92, 0.72, 0.15, 0.60, 0.0),
-    "DrivewayConcrete": (0.66, 0.66, 0.64, 0.85, 0.0),
+    "DrivewayConcrete": (0.42, 0.40, 0.36, 0.85, 0.0),
     "FenceWhite": (0.95, 0.95, 0.93, 0.65, 0.0),
     "WhiteTrim": (0.94, 0.94, 0.92, 0.60, 0.0),
     "GarageDoor": (0.88, 0.88, 0.86, 0.65, 0.0),
@@ -101,13 +101,33 @@ PALETTE = {
     "BlanketStripe": (0.95, 0.85, 0.30, 0.90, 0.0),
     "FlagRed": (0.80, 0.10, 0.12, 0.70, 0.0),
     "FlagBlue": (0.12, 0.20, 0.55, 0.70, 0.0),
+    # Autumn street (see docs/style_guide.md)
+    "StreetOakBark": (0.15, 0.13, 0.10, 0.92, 0.0),
+    "StreetOakGold": (0.74, 0.40, 0.045, 0.85, 0.0),
+    "StreetOakAmber": (0.75, 0.24, 0.03, 0.85, 0.0),
+    "StreetOakRust": (0.43, 0.07, 0.022, 0.85, 0.0),
+    "StreetOakOlive": (0.35, 0.30, 0.06, 0.85, 0.0),
+    "StoneTan": (0.28, 0.22, 0.15, 0.95, 0.0),
+    "StoneGrey": (0.21, 0.20, 0.19, 0.95, 0.0),
+    "StoneBrown": (0.165, 0.11, 0.07, 0.95, 0.0),
+    "StoneCap": (0.32, 0.30, 0.27, 0.92, 0.0),
+    "StoneMortar": (0.07, 0.06, 0.045, 0.98, 0.0),
+    "LitterBrown": (0.22, 0.10, 0.04, 0.95, 0.0),
+    "LitterRust": (0.36, 0.10, 0.03, 0.92, 0.0),
+    "LitterTan": (0.42, 0.26, 0.11, 0.95, 0.0),
+    "LitterOrange": (0.58, 0.20, 0.04, 0.90, 0.0),
+    "LitterGold": (0.62, 0.38, 0.06, 0.90, 0.0),
+    "SilverLeaf": (0.28, 0.34, 0.27, 0.90, 0.0),
+    "ShrubGreen": (0.06, 0.18, 0.07, 0.85, 0.0),
+    "StrapGrass": (0.05, 0.14, 0.05, 0.85, 0.0),
     "Collider": (1.00, 0.00, 1.00, 1.00, 0.0),  # never seen: collision only
 }
 
 # Colors that glow (for lamps): name -> strength
 GLOW = {"LampGlow": 4.0}
 # Colors seen from both sides (thin surfaces like the hoop net)
-DOUBLE_SIDED = {"NetWhite", "FlagRed", "FlagBlue", "SignWhite", "Blanket"}
+DOUBLE_SIDED = {"NetWhite", "FlagRed", "FlagBlue", "SignWhite", "Blanket",
+                "LitterBrown", "LitterRust", "LitterTan", "LitterOrange", "LitterGold"}
 
 
 def material(name):

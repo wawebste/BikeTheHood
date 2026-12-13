@@ -79,6 +79,18 @@ stop the bike.
 | `treehouse` | 6.5 across → 8.4 | Ladder, porch, little house and a `RopeSwing` part. You can ride under the porch. |
 | `backyard_fort` | 2.6 × 2.2 | Old boards, blanket roof, KEEP OUT sign, crates and a flag. Real size. |
 
+## Autumn street
+
+Pieces that make a street look like the autumn reference photo (see
+`docs/style_guide.md`). They have ready-made scenes in `props/`.
+
+| Model | Size (m) | Builder group | Notes |
+| --- | --- | --- | --- |
+| `tree_street_oak` | 10.6 tall → 13.8 | Trees | Tall straight trunk with the canopy high up, so you can ride under it. Plant one every 12 m along the street. Autumn colors; the Season node turns it green in summer. |
+| `stone_wall` | 4 long, 0.65 tall | Props | Stacked stones with a cap. Snaps end to end on the 4 m snap. |
+| `stone_planter` | 4 × 1.6 | Plants | Raised bed: stone front wall, mulch, a shrub, silvery plants and grass clumps. |
+| `leaf_litter` | 3 × 2 | Plants | Leaves lying flat. No collision. Paint lots of them in the gutters, on lawns and under trees. |
+
 ### Collision shapes
 
 `kit.Model.collider()` makes a part named `Collision-colonly`. Godot turns
@@ -101,6 +113,7 @@ tools/blender/
     kit.py               shapes (box, cylinder, ball, wedge, text) and the color palette
     street_details.py    one function per street detail model
     places.py            playground, store, school, pond, skate park, ...
+    autumn_street.py     street tree, stone wall, stone planter, leaf litter
 ```
 
 Every model follows the same rules as the rest of `assets/`: low poly, flat
