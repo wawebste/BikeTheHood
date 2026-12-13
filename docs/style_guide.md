@@ -17,7 +17,7 @@ nothing realistic.
 | A little haze that makes far-away houses paler | Light fog with aerial perspective |
 | Dry, tan-olive grass | Terrain grass `Color(0.56, 0.55, 0.32)` and autumn lawn patches |
 | Warm grey concrete sidewalk slabs | Sidewalk and curb concrete darkened from near-white to warm grey |
-| Craftsman houses in slate blue, sage and cream with crisp white trim | House siding colors made deeper so the white trim pops |
+| Craftsman houses in slate blue, sage and cream with crisp white trim | `house_craftsman_blue` and `house_craftsman_sage`: big front gable, white tapered columns on stone piers, porch railings, and stairs up a raised front yard. Other house sidings made deeper so the white trim pops |
 | Stacked stone walls and raised garden beds along the yards | `stone_wall` and `stone_planter` |
 | Leaves scattered in the gutter, on the lawns and on the sidewalk | `leaf_litter` patches, plus the leaf piles you can ride through |
 
@@ -56,19 +56,43 @@ stand out.
 
 ## Light and sky (`looks/autumn_overcast.tres`)
 
+![Before and after the new lighting](images/lighting_before_after.jpg)
+
 - **Sky:** procedural, cool grey-blue at the top fading to a warm off-white
   horizon.
 - **Ambient light:** from the sky, energy 0.75, a little warm.
 - **Sun:** warm white `1, 0.93, 0.82`, energy 0.9. Shadows are 70% dark and blurred,
   so they read as soft overcast shadows, not hard noon ones.
-- **Tonemap:** Filmic, exposure 0.92. **Adjustments:** contrast 1.06,
-  saturation 1.12, so the leaves stay rich and kid-friendly.
-- **Fog:** density 0.004, aerial perspective 0.35. Distance turns slightly
-  hazy without hiding the street.
+- **Bounced light (GI):** SDFGI lets light bounce off the ground and walls,
+  so the undersides of the tree canopies, porches and eaves go soft and dark
+  the way they do on an overcast day. SSIL adds a little color bleeding
+  close up (orange leaves tint the ground under them).
 - **SSAO** on, so the stones, trunks and porches get soft contact shadows.
+- **Tonemap:** Filmic, exposure 0.92. **Glow:** soft light, 0.3, just enough
+  to make bright skies and white trim feel airy.
+- **Color grade:** contrast 1.1, saturation 1.12, and a small curve
+  (`adjustment_color_correction`) that keeps shadows slightly cool and
+  highlights slightly warm, like the photo.
+- **Fog:** density 0.0045, aerial perspective 0.4. Distance turns slightly
+  hazy without hiding the street.
 
-All of this is cheap enough for the Steam Deck: no volumetric fog, no extra
-lights, no textures.
+No volumetric fog, no extra lights and no textures.
+
+### Graphics quality (Steam Deck)
+
+The looks are saved at **High**, which is what the editor shows. The
+`Graphics` autoload (`scripts/graphics.gd`) turns things down when the game
+runs on a smaller machine. Press **F7** in the game to switch; it's saved.
+
+| Quality | Picked for | Bounced light | Contact shadows | Edges |
+| --- | --- | --- | --- | --- |
+| High | Any PC that isn't a Steam Deck | SDFGI + SSIL | SSAO high | MSAA 4x |
+| Medium | Steam Deck (found automatically) | SSIL only | SSAO medium, half size | MSAA 2x |
+| Low | Pick with F7 (battery saver) | none | SSAO low | FXAA |
+
+The fog, glow and color grade stay on at every quality, so the game always
+has the same feel. If you add a new look, give it the same settings as
+`autumn_overcast.tres` and the Graphics node handles the rest.
 
 ## Shapes and materials
 
