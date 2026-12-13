@@ -15,6 +15,10 @@ config/description="A neighborhood biking game for kids."
 run/main_scene="res://scenes/test_street.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
+[autoload]
+
+Graphics="*res://scripts/graphics.gd"
+
 [display]
 
 window/size/viewport_width=1280
@@ -27,3 +31,9 @@ common/physics_ticks_per_second=60
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/neighborhood_builder/plugin.cfg")
+
+[rendering]
+
+global_illumination/gi/use_half_resolution=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+anti_aliasing/quality/msaa_3d=2
