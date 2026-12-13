@@ -150,9 +150,11 @@ nodes, so the ground, sun and bike are safe.
 
 The world is "storybook big", so a kid on a bike feels small:
 
-* **Road tiles are 12 × 12 m**, with about 8 m of road and a sidewalk on
-  each side, like a real street. (The models in `assets/` are 4 m tiles;
-  the scenes in `props/` stretch them 3x but keep the curbs low.)
+* **Road tiles are 12 × 12 m**: a 6.2 m road, a curb, a 1.2 m grass strip
+  (the "devil strip", where the street trees, mailboxes, lamps and poles
+  go) and a 1.55 m sidewalk on each side, like the street in the photo.
+  They're made at full size by the Blender generator
+  (`tools/blender/bth_models/roads.py`).
 * **Houses, trees and the car are 1.3x bigger than real life.** The prop
   scenes scale the model, so the `.glb` files stay at real size.
 * Mailboxes, bins, hydrants, fences, bushes and the rider stay real size.
@@ -196,9 +198,9 @@ and snaps to quarter turns. On flat ground it also stays at height 0.
 * `road_straight` runs north–south (along Z). Rotate 90° for east–west.
 * `road_corner` opens toward +X and +Z with no rotation.
 * `road_t_junction` opens toward +X, +Z and −Z with no rotation.
-* `road_cross` fills one 12 m square, but its road is a bit wider (about
-  10 m) than the other tiles (about 8 m), so it doesn't join neatly with
-  them yet. Remaking it in Blender to match the others would fix it.
+* `road_cross` opens on all four sides and has a zebra crossing on each.
+* The grass strip and sidewalk wrap around every corner, so all the tiles
+  join up.
 
 ### House directions
 

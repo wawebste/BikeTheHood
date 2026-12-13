@@ -24,6 +24,21 @@ enum Kind { SUMMER, AUTUMN }
 			_apply_look()
 			_apply_all()
 
+## Tree leaves sway gently in the wind (in the game and in the editor).
+@export var wind := true:
+	set(value):
+		wind = value
+		_made.clear()
+		if is_inside_tree():
+			_apply_all()
+## How far the top of a tree moves, in meters.
+@export_range(0.0, 0.5, 0.01) var wind_strength := 0.12:
+	set(value):
+		wind_strength = value
+		for mat in _made.values():
+			if mat is ShaderMaterial:
+				mat.set_shader_parameter("sway", wind_strength)
+
 @export_group("Autumn")
 ## Overcast sky, soft light and a little haze, like the reference photo.
 @export var autumn_environment: Environment = preload("res://looks/autumn_overcast.tres")
@@ -79,7 +94,18 @@ const SUMMER := {
 	"StreetOakOlive": Color(0.5, 0.66, 0.32),
 }
 
-var _made := {}  # "season/material" -> recolored copy of the material
+# Leaf materials of every tree (and the treehouse). With wind on, these sway.
+const LEAVES := [
+	"OakLeafBright", "OakLeafDark", "WhiteOakOlive", "WhiteOakEmerald", "WhiteOakGold",
+	"RedOakGreen", "RedOakRusset", "RedOakScarlet", "CrepeMyrtleLeaf", "CrepeBlossomPink",
+	"CrepeBlossomMagenta", "DogwoodLeaf", "DogwoodWhite", "DogwoodBractTint",
+	"CanopyGreen", "CanopyLight",
+	"StreetOakGold", "StreetOakAmber", "StreetOakRust", "StreetOakOlive",
+]
+
+const SWAY_SHADER := preload("res://shaders/leaf_sway.gdshader")
+
+var _made := {}  # "season/material" -> recolored (and swaying) copy of the material
 
 
 func _ready() -> void:
@@ -136,16 +162,30 @@ func _apply(mi: MeshInstance3D) -> void:
 			continue  # someone picked a material by hand: leave it alone
 		var base := mi.mesh.surface_get_material(s)
 		var override := RID()
-		if base is BaseMaterial3D and table.has(base.resource_name):
-			override = _recolored(base, table[base.resource_name]).get_rid()
+		if base is BaseMaterial3D:
+			var mat_name := base.resource_name
+			var sways := wind and mat_name in LEAVES
+			if mat_name == "DevilStripGrass":  # the grass strip in the road tiles matches the terrain
+				override = _recolored(base, autumn_grass if season == Kind.AUTUMN else summer_grass).get_rid()
+			elif table.has(mat_name) or sways:
+				override = _recolored(base, table.get(mat_name, base.albedo_color), sways).get_rid()
 		# Set straight on the renderer, so nothing gets saved into the scenes.
 		RenderingServer.instance_set_surface_override_material(mi.get_instance(), s, override)
 
 
-func _recolored(base: BaseMaterial3D, color: Color) -> BaseMaterial3D:
-	var key := "%d/%s" % [season, base.resource_name]
+func _recolored(base: BaseMaterial3D, color: Color, sways := false) -> Material:
+	var key := "%d/%s/%s" % [season, base.resource_name, sways]
 	if not _made.has(key):
-		var copy: BaseMaterial3D = base.duplicate()
-		copy.albedo_color = color
-		_made[key] = copy
+		if sways:
+			var mat := ShaderMaterial.new()
+			mat.shader = SWAY_SHADER
+			mat.set_shader_parameter("albedo", color)
+			mat.set_shader_parameter("roughness", base.roughness)
+			mat.set_shader_parameter("metallic", base.metallic)
+			mat.set_shader_parameter("sway", wind_strength)
+			_made[key] = mat
+		else:
+			var copy: BaseMaterial3D = base.duplicate()
+			copy.albedo_color = color
+			_made[key] = copy
 	return _made[key]

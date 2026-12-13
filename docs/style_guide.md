@@ -20,6 +20,15 @@ nothing realistic.
 | Craftsman houses in slate blue, sage and cream with crisp white trim | `house_craftsman_blue` and `house_craftsman_sage`: big front gable, white tapered columns on stone piers, porch railings, and stairs up a raised front yard. Other house sidings made deeper so the white trim pops |
 | Stacked stone walls and raised garden beds along the yards | `stone_wall` and `stone_planter` |
 | Leaves scattered in the gutter, on the lawns and on the sidewalk | `leaf_litter` patches, plus the leaf piles you can ride through |
+| Leaves blown into drifts against the curb | `leaf_drift` along the gutters |
+| A grass strip between the curb and the sidewalk, with the street trees growing in it | Every road tile has a 1.2 m grass strip. The street trees, mailboxes, lamp posts and poles stand in it |
+| Square sidewalk slabs with dark seams, some lighter than others | Seams every 1.5 m on the road tiles' sidewalks |
+| Black metal mailbox on a post with a curly bracket | `mailbox_black` (half the mailboxes on the test street) |
+| Storm drain in the curb, river rocks and slate stepping stones | `storm_drain`, `river_rock_strip` |
+| Low junipers, little dark evergreen cones, dusty miller beds | `shrub_juniper_groundcover`, `shrub_cone_evergreen`, `flower_bed_dusty_miller` |
+| String lights wrapped around the street tree trunks, and trees that aren't all the same | `tree_street_oak_lights` and the half-bare `tree_street_oak_bare`, mixed in with the street oaks |
+| Pickups and a white car parked along the curb, a utility pole down the street | `car_pickup_black`, `car_pickup_red`, `car_sedan_white`, `utility_pole` |
+| A breezy day: branches moving, a few leaves coming down | Leaf clumps sway (Season node, **Wind**), and a `FallingLeaves` node drops leaves around the camera |
 
 ## Palette
 
@@ -93,6 +102,45 @@ runs on a smaller machine. Press **F7** in the game to switch; it's saved.
 The fog, glow and color grade stay on at every quality, so the game always
 has the same feel. If you add a new look, give it the same settings as
 `autumn_overcast.tres` and the Graphics node handles the rest.
+
+## Wind and falling leaves
+
+![Photo details before and after](images/photo_details_before_after.jpg)
+
+- **Swaying trees.** The Season node swaps every tree's leaf materials for
+  `shaders/leaf_sway.gdshader` with the same color, so the canopies rock
+  slowly and flutter a little. Trunks don't move. Turn it off with **Wind**
+  on the Season node, or change **Wind Strength** (meters the top of a tree
+  moves). New tree leaf materials go in the `LEAVES` list in
+  `scripts/season.gd`.
+- **Falling leaves.** A `FallingLeaves` node (`scripts/falling_leaves.gd`)
+  follows the camera and drops about 150 leaves at a time in autumn colors.
+  It stops in summer. Change **Leaves**, **Fall Speed** and **Breeze** in the
+  Inspector.
+
+Both are cheap enough for the Steam Deck: the leaves are 2 triangles each and
+drawn by the GPU, and the sway is a few lines in a shader.
+
+## Day and night
+
+![The test street in the afternoon and at night](images/day_and_night.jpg)
+
+A **DayNight** node (`scripts/day_night.gd`, in the test street and the
+new-neighborhood template) runs the clock. The level starts at 2:30 in the
+afternoon. A day (6 AM to 8 PM) takes 8 real minutes and a night takes 3,
+so kids are soon back in daylight. Press **F8** in the game to jump ahead 3
+hours.
+
+- The sun crosses the sky and turns warm and low at sunrise and sunset.
+- At night the sky and the fill light dim, and a cool blue moonlight keeps
+  the street easy to see.
+- At dusk the night lights come on: the string lights on
+  `tree_street_oak_lights` and the lamp posts glow, and each has a small
+  warm light (an OmniLight3D in the `night_lights` group, no shadows).
+  Put any light in that group to have it turn on at night.
+
+Change the start time, the day and night lengths, and how bright the night
+is on the DayNight node in the Inspector.
 
 ## Shapes and materials
 

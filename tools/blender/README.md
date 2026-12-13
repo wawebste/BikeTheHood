@@ -39,7 +39,6 @@ collision box fits.
 | --- | --- | --- | --- |
 | `lamp_post` | 5.2 tall | Props | Arm reaches toward the front (Godot +Z). Lamp glows. |
 | `stop_sign` | 2.5 tall | Props | Faces the front. |
-| `road_crosswalk` | 4 × 4 → 12 × 12 | Roads | Straight road with a zebra crossing, built like `road_straight`, so it snaps into the road grid. No painted lines, to match the other road tiles. |
 | `sidewalk_tile` | 2 × 2 | Props | Concrete path piece. Flat: no collision. Use the 2 m snap. |
 | `driveway` | 4 × 8 | Props | Flat: no collision. Use the 4 m snap. |
 | `garage` | 3.4 × 6 → 4.4 × 7.8 | Houses | Made 1.3× bigger, like the houses. Door at the front. |
@@ -91,6 +90,51 @@ Pieces that make a street look like the autumn reference photo (see
 | `stone_planter` | 4 × 1.6 | Plants | Raised bed: stone front wall, mulch, a shrub, silvery plants and grass clumps. |
 | `leaf_litter` | 3 × 2 | Plants | Leaves lying flat. No collision. Paint lots of them in the gutters, on lawns and under trees. |
 
+## Photo street details
+
+![The new details on the test street](../../docs/images/photo_details_before_after.jpg)
+
+The smaller things from the reference photo that make the street feel lived
+in (`bth_models/photo_street.py`). All have ready-made scenes in `props/`.
+
+| Model | Size (m) | Builder group | Notes |
+| --- | --- | --- | --- |
+| `mailbox_black` | 1.4 tall | Props | Black metal box on a post with a curly bracket. Door faces the front. |
+| `car_sedan_white` | 4.7 long → 6.1 | Props | Parked car. Made 1.3× bigger, like the station wagon. |
+| `car_pickup_black`, `car_pickup_red` | 5.8 long → 7.5 | Props | Parked pickups with an open bed. |
+| `utility_pole` | 9 tall → 11.8 | Props | Wooden pole, crossarm, transformer. Crossarm runs left-right, so the wires go along the street when it faces the road. |
+| `storm_drain` | 1.5 wide | Props | Grate in the gutter plus a slot in the curb. The origin is the curb face; the front (Godot +Z) points at the road. No collision. |
+| `leaf_drift` | 4 long | Plants | Leaves blown into a low drift. Lay it in the gutter with its back against the curb. No collision. |
+| `river_rock_strip` | 4 × 0.7 | Plants | River rocks and two slate stepping stones. No collision. |
+| `shrub_cone_evergreen` | 1.3 tall | Plants | Little dark conifer, like the ones by the porch stairs. |
+| `shrub_juniper_groundcover` | 3 × 1.8 | Plants | Low spreading juniper. Flat enough to ride over. |
+| `flower_bed_dusty_miller` | 3 × 1.4 | Plants | Mulch bed with silvery dusty miller, liriope and a small evergreen. |
+| `tree_street_oak_bare` | 11 tall → 14.3 | Trees | Taller, thinner street tree that has dropped half its leaves. |
+| `tree_street_oak_lights` | 10.6 tall → 13.8 | Trees | The street oak with string lights wrapped round the trunk. |
+
+The flat ones (leaves, rocks, drains, juniper, beds) use
+`scripts/no_shadow.gd`, so they don't cast shadows. Nobody can see those
+shadows, and skipping them keeps the game smooth on a Steam Deck.
+
+## Road tiles
+
+All five road tiles are made by `bth_models/roads.py`, at full size (12 ×
+12 m, no stretching). Across the road, from the middle out: 6.2 m of
+asphalt, a curb, a 1.2 m grass strip (the "devil strip") and a 1.55 m
+sidewalk with a seam every 1.5 m. The strip and sidewalk wrap around the
+corners. The grass strip's color follows the Season node, so it always
+matches the terrain. Change `ROAD`, `CURB`, `STRIP` at the top of the file
+to change the layout (then move the trees and mailboxes on the test street
+to match).
+
+| Model | Builder group | Opens to |
+| --- | --- | --- |
+| `road_straight` | Roads | front and back (Godot ±Z) |
+| `road_crosswalk` | Roads | front and back, with a zebra crossing |
+| `road_corner` | Roads | front (+Z) and right (+X) |
+| `road_t_junction` | Roads | front, back and right |
+| `road_cross` | Roads | all four sides, with zebra crossings |
+
 ## Craftsman houses
 
 ![Craftsman house on the test street](../../docs/images/craftsman_house.jpg)
@@ -135,6 +179,9 @@ tools/blender/
     street_details.py    one function per street detail model
     places.py            playground, store, school, pond, skate park, ...
     autumn_street.py     street tree, stone wall, stone planter, leaf litter
+    craftsman.py         craftsman houses with their front yards
+    photo_street.py      mailbox, cars, drains, leaf drifts, rocks, shrubs, more street trees
+    roads.py             the road tiles, with grass strips and sidewalks
 ```
 
 Every model follows the same rules as the rest of `assets/`: low poly, flat

@@ -6,4 +6,4 @@
 metadata/footprint_cells = 1
 
 [node name="Model" parent="." instance=ExtResource("1_7p455")]
-transform = Transform3D(3, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0)
+
