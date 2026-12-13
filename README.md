@@ -32,6 +32,18 @@ in the **Camera** group on the BikePlayer node.
 | `scenes/` | Levels and the player. `test_street.tscn` is the sample neighborhood, `levels/` holds the ones you make. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
+| `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
+| `docs/` | `style_guide.md`: the game's look (colors, light, shapes). |
+
+## The look: autumn street
+
+The game's look comes from a photo of kids biking on a tree-lined street in
+the fall, made low-poly and storybook. Read `docs/style_guide.md` for the
+colors, light and shapes.
+
+Every level has a **Season** node. Click it and pick **Autumn** or
+**Summer** in the Inspector. The sky, sun, grass and tree leaves change to
+match, in the editor and in the game.
 
 ## Building a neighborhood
 
