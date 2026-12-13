@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3]
+[gd_scene load_steps=42 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="0_player"]
 [ext_resource type="Script" path="res://scripts/road_grid.gd" id="0_roadgrid"]
@@ -39,6 +39,8 @@
 [ext_resource type="PackedScene" path="res://props/stone_wall.tscn" id="43_stone_wall"]
 [ext_resource type="PackedScene" path="res://props/stone_planter.tscn" id="44_stone_planter"]
 [ext_resource type="PackedScene" path="res://props/leaf_litter.tscn" id="45_leaf_litter"]
+[ext_resource type="PackedScene" path="res://props/house_craftsman_blue.tscn" id="46_craftsman_blue"]
+[ext_resource type="PackedScene" path="res://props/house_craftsman_sage.tscn" id="47_craftsman_sage"]
 
 [node name="TestStreet" type="Node3D"]
 
@@ -215,8 +217,8 @@ transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 54, 0.
 [node name="house_suburban4" parent="Houses" instance=ExtResource("6_house_suburban")]
 transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 90, 0.373509, 49)
 
-[node name="house_2story_garage_left4" parent="Houses" instance=ExtResource("8_house_2story_garage_left")]
-transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -18, 0, 75)
+[node name="house_craftsman_blue" parent="Houses" instance=ExtResource("46_craftsman_blue")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -20, 0, 75)
 
 [node name="house_2story_garage_left5" parent="Houses" instance=ExtResource("8_house_2story_garage_left")]
 transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 18, 0, 75)
@@ -227,8 +229,8 @@ transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 54, 0,
 [node name="house_2story_garage_left6" parent="Houses" instance=ExtResource("8_house_2story_garage_left")]
 transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 90, 0, 75)
 
-[node name="house_2story_garage_left7" parent="Houses" instance=ExtResource("8_house_2story_garage_left")]
-transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -18, 0, 94)
+[node name="house_craftsman_sage" parent="Houses" instance=ExtResource("47_craftsman_sage")]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, -20, 0, 94)
 
 [node name="house_2story_garage_right3" parent="Houses" instance=ExtResource("5_house_2story_garage_right")]
 transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, 18, 0, 94)

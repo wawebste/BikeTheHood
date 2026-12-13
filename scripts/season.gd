@@ -104,6 +104,9 @@ func _apply_look() -> void:
 	var scope := _scope()
 	for env_node in scope.find_children("*", "WorldEnvironment", true, false):
 		env_node.environment = autumn_environment if autumn else summer_environment
+		var graphics := get_node_or_null("/root/Graphics")
+		if graphics != null and graphics.has_method("apply_to_environment"):  # in the game: keep the quality setting
+			graphics.apply_to_environment(env_node.environment)
 	for sun in scope.find_children("*", "DirectionalLight3D", true, false):
 		sun.light_color = autumn_sun_color if autumn else summer_sun_color
 		sun.light_energy = autumn_sun_energy if autumn else summer_sun_energy

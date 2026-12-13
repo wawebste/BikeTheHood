@@ -1,4 +1,4 @@
-[gd_resource type="Environment" load_steps=3 format=3]
+[gd_resource type="Environment" load_steps=5 format=3]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.62, 0.66, 0.71, 1)
@@ -12,6 +12,13 @@ sun_curve = 0.05
 [sub_resource type="Sky" id="Sky_1"]
 sky_material = SubResource("Sky_mat")
 
+[sub_resource type="Gradient" id="Grade_gradient"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.015, 0.015, 0.03, 1, 0.5, 0.49, 0.465, 1, 1, 0.98, 0.92, 1)
+
+[sub_resource type="GradientTexture1D" id="Grade"]
+gradient = SubResource("Grade_gradient")
+
 [resource]
 background_mode = 2
 sky = SubResource("Sky_1")
@@ -22,13 +29,35 @@ ambient_light_energy = 0.75
 reflected_light_source = 2
 tonemap_mode = 2
 tonemap_exposure = 0.92
+ssr_enabled = false
 ssao_enabled = true
+ssao_radius = 1.5
 ssao_intensity = 2.5
+ssao_light_affect = 0.15
+ssil_enabled = true
+ssil_radius = 4.0
+ssil_intensity = 0.8
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+sdfgi_read_sky_light = true
+sdfgi_cascades = 4
+sdfgi_min_cell_size = 0.4
+sdfgi_energy = 1.6
+sdfgi_normal_bias = 1.1
+sdfgi_probe_bias = 1.1
+glow_enabled = true
+glow_normalized = true
+glow_intensity = 0.3
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_blend_mode = 2
+glow_hdr_threshold = 0.9
 fog_enabled = true
 fog_light_color = Color(0.84, 0.82, 0.78, 1)
-fog_density = 0.004
-fog_aerial_perspective = 0.35
+fog_density = 0.0045
+fog_aerial_perspective = 0.4
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_contrast = 1.06
+adjustment_contrast = 1.1
 adjustment_saturation = 1.12
+adjustment_color_correction = SubResource("Grade")

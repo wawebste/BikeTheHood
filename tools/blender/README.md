@@ -91,6 +91,27 @@ Pieces that make a street look like the autumn reference photo (see
 | `stone_planter` | 4 × 1.6 | Plants | Raised bed: stone front wall, mulch, a shrub, silvery plants and grass clumps. |
 | `leaf_litter` | 3 × 2 | Plants | Leaves lying flat. No collision. Paint lots of them in the gutters, on lawns and under trees. |
 
+## Craftsman houses
+
+![Craftsman house on the test street](../../docs/images/craftsman_house.jpg)
+
+Two-story craftsman houses like the ones in the reference photo. Each one
+comes with its own front yard: a stacked-stone wall along the sidewalk, steps
+through the wall, a walk up a sloping lawn, then stairs with white railings
+up to a deep porch. The porch has white tapered columns on stone piers and
+its own little gable. There's a stone chimney on the right side.
+
+| Model | Size (m) | Builder group | Notes |
+| --- | --- | --- | --- |
+| `house_craftsman_blue` | 11 × 14.7, 11 tall → 14.3 × 19 | Houses | Slate blue siding, darker blue shingles in the gables. About 8,100 triangles. |
+| `house_craftsman_sage` | same | Houses | Sage green version. |
+
+The yard is part of the model, so the front stone wall is about 9.2 m in
+front of the house's middle (after the 1.3× scale). On the test street they
+sit at x = -20 so the wall lines up behind the stone planters. The colors are
+in the `PALETTE.update(...)` at the top of `bth_models/craftsman.py`; add a
+new `@model` at the bottom for another color.
+
 ### Collision shapes
 
 `kit.Model.collider()` makes a part named `Collision-colonly`. Godot turns
