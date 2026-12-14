@@ -7,7 +7,9 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 1. Install Godot 4 (standard version, not .NET) from https://godotengine.org/download.
 2. In Godot's Project Manager, click **Import** and pick this folder's `project.godot`.
 3. The first time it opens, Godot imports all the models (takes a few seconds).
-4. Press **F5** (or the ▶ Play button) to ride around the test street.
+4. Press **F5** (or the ▶ Play button). The start screen comes up; pick
+   **Ride!** to ride around the test street. **F6** on `test_street.tscn`
+   skips the start screen.
 
 ### Controls
 
@@ -17,11 +19,42 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | Brake / reverse | S or ↓ | Left trigger |
 | Steer | A D or ← → | Left stick |
 | Hop | Space | A (bottom button) |
-| Look around | Mouse (click the game window first, Esc to let go) | Right stick (click it to snap back) |
+| Look around | Mouse (click the game window first) | Right stick (click it to snap back) |
+| Pause menu | Esc | Start / Menu (☰) |
 
 The camera swings back behind the bike by itself a moment after you stop
 moving it, once you're riding. Sensitivity, invert Y and the recenter timing are
 in the **Camera** group on the BikePlayer node.
+
+## Start screen
+
+![Start screen](docs/images/title_menu.jpg)
+
+`scenes/title_screen.tscn` is the game's first scene. The real test street
+plays behind the menu, with the player's bike parked in the road.
+
+* **Ride!** swoops the camera down behind the bike and hands you the controls.
+* **My Bike** picks the bike color, helmet color and mohawk. The parked bike
+  changes as you move over the colors.
+* **Settings**: graphics quality (same as F7), windy trees, season, sound
+  volume and full screen (full screen is hidden on a Steam Deck).
+* **Quit** (hidden on a Steam Deck, which has its own quit).
+
+Menus work with a mouse, the keyboard (arrows, Enter, Esc) and a gamepad
+(D-pad or left stick, A to choose, B to go back). In a level, Esc or Start
+opens the pause menu (Keep Riding, Settings, Start Screen).
+
+All choices are saved in `user://settings.cfg` by the **Game** autoload
+(`scripts/game.gd`), so they're the same next time. On Windows that's
+`%APPDATA%\Godot\app_userdata\Bike the Hood\settings.cfg`. Delete it to go
+back to the defaults. The colors to pick from are the `BIKE_COLORS` and
+`HELMET_COLORS` lists in `game.gd`; the menu look (font, colors, button shapes)
+is in `ui/kid_theme.gd`. The font is Fredoka (SIL Open Font License,
+`ui/fonts/OFL.txt`).
+
+A BikePlayer with **Use Saved Look** off keeps its own colors, for bikes that
+aren't the player's. **Controls Enabled** off parks the bike (the start screen
+uses this).
 
 ## Folder layout
 

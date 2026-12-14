@@ -169,10 +169,23 @@ func build(frame: MeshInstance3D, prefix: String) -> bool:
 func style_helmet(helmet_color: Color, spike_color: Color, spike_count: int, spike_height: float) -> void:
 	if helmet == null:
 		return
-	var paint := StandardMaterial3D.new()
+	var paint := helmet.material_override as StandardMaterial3D
+	if paint == null:
+		paint = StandardMaterial3D.new()
+		paint.roughness = 0.45
+		helmet.material_override = paint
 	paint.albedo_color = helmet_color
-	paint.roughness = 0.45
-	helmet.material_override = paint
+
+	# Calling this again (the bike picker does) recolors the spikes already
+	# there, or swaps them for new ones if the count changed.
+	var old_spikes := helmet.get_children().filter(func(n): return n.name.begins_with("Spike"))
+	if old_spikes.size() == spike_count:
+		for spike in old_spikes:
+			(spike.mesh.material as StandardMaterial3D).albedo_color = spike_color
+		return
+	for old in old_spikes:
+		helmet.remove_child(old)
+		old.queue_free()
 	if spike_count <= 0:
 		return
 

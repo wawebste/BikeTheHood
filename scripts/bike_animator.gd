@@ -45,6 +45,9 @@ extends Node
 @export var rider_tuck_degrees: float = 10.0
 @export var landing_squash: float = 0.09
 
+## Bike frame parts are the surfaces whose material name starts with this.
+@export var frame_material_prefix: String = "BMX_"
+
 @export_group("Helmet")
 @export var helmet_color: Color = Color(0.85, 0.08, 0.08)
 @export var spike_color: Color = Color(0.05, 0.05, 0.05)
@@ -60,6 +63,7 @@ var _steer_pivot: Node3D
 var _bike_root: Node3D
 var _steer_rest: Transform3D
 var _rider: RiderRig
+var _frame_paint: BaseMaterial3D
 
 var _steer: float = 0.0
 var _lean: float = 0.0
@@ -119,6 +123,32 @@ func _ready() -> void:
 	_dust = _make_dust()
 
 
+## Repaints the bike frame and the helmet, and turns the mohawk on or off.
+## The title screen's bike picker calls this every time a color is picked.
+## Frame parts are found by their material name (BMX_ in kid_bmx.glb).
+func set_look(frame_color: Color, new_helmet_color: Color, mohawk: bool) -> void:
+	if model == null:
+		return
+	if _frame_paint == null:
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (mi as MeshInstance3D).mesh
+			if mesh == null:
+				continue
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i) as BaseMaterial3D
+				if mat and mat.resource_name.begins_with(frame_material_prefix):
+					if _frame_paint == null:
+						_frame_paint = mat.duplicate()
+					mi.set_surface_override_material(i, _frame_paint)
+	if _frame_paint:
+		_frame_paint.albedo_color = frame_color
+	helmet_color = new_helmet_color
+	if _rider:
+		# Black spikes vanish on a dark helmet, so those get white ones.
+		var spikes: Color = spike_color if new_helmet_color.get_luminance() > 0.2 else Color(0.95, 0.95, 0.95)
+		_rider.style_helmet(new_helmet_color, spikes, spike_count if mohawk else 0, spike_height)
+
+
 func _process(delta: float) -> void:
 	var speed: float = bike.speed
 	var top_speed: float = maxf(bike.max_speed, 0.1)
@@ -166,7 +196,7 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 	if _rider == null:
 		return
 	# The pedals only go around while pedaling. Coasting keeps the feet still.
-	var pedaling: float = Input.get_action_strength("bike_pedal") if on_floor and not bike.crashed else 0.0
+	var pedaling: float = bike.pedal_input if on_floor and not bike.crashed else 0.0
 	_pedal_effort = lerpf(_pedal_effort, pedaling, clampf(6.0 * delta, 0.0, 1.0))
 	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * TAU, 4.0)
 	_pedal_phase = fmod(_pedal_phase + pedaling * cadence * delta, TAU)

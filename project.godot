@@ -12,17 +12,20 @@ config_version=5
 
 config/name="Bike the Hood"
 config/description="A neighborhood biking game for kids."
-run/main_scene="res://scenes/test_street.tscn"
+run/main_scene="res://scenes/title_screen.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
 [autoload]
 
 Graphics="*res://scripts/graphics.gd"
+Game="*res://scripts/game.gd"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [physics]
 
