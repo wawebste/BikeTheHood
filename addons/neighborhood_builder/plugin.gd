@@ -277,7 +277,7 @@ func _settle_pieces(root: Node3D, terrain: Node3D) -> Array:
 	var just_added := {}
 	for a in _added:
 		just_added[a[1]] = true
-	for category in ["Roads", "Houses", "Places", "Trees", "Plants", "Props"]:
+	for category in ["Roads", "Houses", "Places", "Trees", "Plants", "Props", "People & Pets"]:
 		var group := _group_node(root, category, false)
 		if group == null:
 			continue

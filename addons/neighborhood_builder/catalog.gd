@@ -8,7 +8,7 @@ extends RefCounted
 ## the values in CATEGORIES.
 
 const PROPS_DIR := "res://props"
-const CATEGORIES := ["Roads", "Houses", "Places", "Trees", "Plants", "Props"]
+const CATEGORIES := ["Roads", "Houses", "Places", "Trees", "Plants", "Props", "People & Pets"]
 
 ## Which node in the level each group's pieces go under.
 const GROUP_NODES := {
@@ -18,9 +18,12 @@ const GROUP_NODES := {
 	"Trees": "Trees",
 	"Plants": "Plants",
 	"Props": "Props",
+	"People & Pets": "People",
 }
 
 const TREE_WORDS := ["tree", "pine", "oak", "maple", "dogwood", "myrtle", "arborvitae", "birch", "palm", "willow", "spruce"]
+## Neighbors, kids, pets and squirrels (they move about by themselves).
+const PEOPLE_WORDS := ["neighbor", "kid_", "dog_", "cat_", "squirrel", "person", "pet_"]
 const PLANT_WORDS := ["bush", "shrub", "hedge", "grass", "lawn", "dirt", "flower", "plant", "weed", "rock"]
 
 
@@ -63,6 +66,9 @@ static func guess_category(file_name: String) -> String:
 	var n := file_name.to_lower()
 	if n.begins_with("road_"):
 		return "Roads"
+	for w in PEOPLE_WORDS:
+		if n.begins_with(w) or n.contains("_" + w):
+			return "People & Pets"
 	if n.contains("house") or n.contains("home") or n.contains("garage") or n.contains("shop"):
 		return "Houses"
 	for w in TREE_WORDS:

@@ -176,7 +176,8 @@ shape (Ctrl+Z puts the flat ground back).
 
 The builder files each piece under a node for its group, and makes the
 node the first time it's needed: roads go in **RoadGrid**, then **Houses**,
-**Trees**, **Plants** and **Props**. Erase only works on pieces in those
+**Trees**, **Plants**, **Props** and **People** (neighbors, kids, pets and
+squirrels). Erase only works on pieces in those
 nodes, so the ground, sun and bike are safe.
 
 ### How big things are
@@ -239,6 +240,38 @@ and snaps to quarter turns. On flat ground it also stays at height 0.
 
 Houses face +Z (front door and driveway) with no rotation. Rotate −90° to face
 −X, or +90° to face +X.
+
+## Neighbors, kids, pets and squirrels
+
+The street has people and animals that move about by themselves. They're in
+the Builder under **People & Pets**: click one, then click where it should
+go. **Which way you point them matters** (press R to turn before placing):
+
+| Who | What they do | Point them... |
+| --- | --- | --- |
+| Neighbors (dad, mom, grandma, grandpa, teen) | Stroll back and forth, rake leaves, or stand in the yard. Wave when you ride by. | Along the sidewalk to stroll; at the street to rake or stand. |
+| Kids on bikes and scooters (the pink-helmet girl is `kid_scooter_pink`) | Ride back and forth with a U-turn at each end, pedaling or kicking. Stop if you're in the way, and wave as you pass. | Along the sidewalk or street. |
+| Dogs | Trot round their yard. When you ride by they run along inside the yard to keep up, bounce and wag. | Any way. |
+| Cats | Sit, stroll, watch you, and scamper off if you zoom past. | Any way. |
+| Squirrels | Hop about with acorns. Ride close and they run up the nearest tree, then come back down when it's quiet. | Near a tree. |
+
+Click one in the level to change it in the Inspector: what a neighbor is
+doing (**Activity**), how far they stroll or ride (**Stroll Distance** /
+**Ride Distance**), riding **Speed**, a dog's **Yard Radius**, and so on. To
+send a kid on a longer trip, add a **Path3D**, draw the route, and pick it in
+the kid's **Route**.
+
+Nobody here can be crashed into: they have no collision, and they step,
+steer or scamper out of the bike's way instead. At dusk everyone heads home
+and goes inside (squirrels go up a tree), and they're back out in the
+morning. Turn that off with **Goes Inside At Night**.
+
+They're built by the Blender generator (`tools/blender/bth_models/people.py`)
+from parts the game moves by itself, with no skeleton: `Hips > Torso > Head,
+ArmL, ArmR` and `Hips > LegL > ShinL` for people, `Bike > Fork > WheelF`,
+`Crank`, or `Scooter > Bar` for rides, and `Body > Head, Tail, LegFL...` for
+animals. Keep those part names if you change a model. The code is in
+`scripts/people/`.
 
 ## Bike and rider animation
 

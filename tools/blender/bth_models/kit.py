@@ -179,6 +179,10 @@ class Part:
         # Shapes are given in model space. The pivot becomes this part's
         # origin (where it turns from, e.g. a gate's hinge).
         self.pivot = Vector(pivot)
+        # Optional starting turn around the pivot, in degrees (X, Y, Z), for
+        # posing a model (a kid sitting on a bike). Shapes are still given
+        # in the unturned model space; the game can turn the part further.
+        self.rotation = (0.0, 0.0, 0.0)
         self.bm = bmesh.new()
         self.materials = []
         self.children = []
@@ -197,6 +201,21 @@ class Part:
     def _faces_since(self, count_before):
         self.bm.faces.ensure_lookup_table()
         return [self.bm.faces[i] for i in range(count_before, len(self.bm.faces))]
+
+    def _merge(self, tmp, mat):
+        """Copy the shapes in bmesh tmp into this part with color mat.
+
+        Shapes are made in their own bmesh and copied in, because making
+        cones and balls straight into a busy bmesh can reset the colors of
+        some faces made before them.
+        """
+        mesh = bpy.data.meshes.new("tmp_shape")
+        tmp.to_mesh(mesh)
+        tmp.free()
+        n = len(self.bm.faces)
+        self.bm.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
+        self._add(self._faces_since(n), mat)
 
     def box(self, mn, mx, mat, xf=None):
         """A box from corner mn to corner mx (then moved by xf, if given)."""
@@ -239,18 +258,20 @@ class Part:
         m = Matrix.Translation(Vector(base) + Vector((0, 0, height / 2)))
         if xf is not None:
             m = xf @ m
-        n = len(self.bm.faces)
-        bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False,
+        tmp = bmesh.new()
+        bmesh.ops.create_cone(tmp, cap_ends=caps, cap_tris=False,
                               segments=segments, radius1=radius, radius2=r2,
                               depth=height, matrix=m)
-        self._add(self._faces_since(n), mat)
+        self._merge(tmp, mat)
 
     def ball(self, center, radius, mat, scale=(1, 1, 1), detail=1):
         """A low-poly ball (squash it with scale)."""
         m = Matrix.Translation(center) @ Matrix.Diagonal((*scale, 1.0))
-        n = len(self.bm.faces)
-        bmesh.ops.create_icosphere(self.bm, subdivisions=detail, radius=radius, matrix=m)
-        self._add(self._faces_since(n), mat)
+        # Made in its own bmesh first: create_icosphere straight into a busy
+        # bmesh can reset the colors of faces made just before it.
+        tmp = bmesh.new()
+        bmesh.ops.create_icosphere(tmp, subdivisions=detail, radius=radius, matrix=m)
+        self._merge(tmp, mat)
 
     def dome(self, center, radius, mat, scale=(1, 1, 1), detail=2):
         """The top half of a low-poly ball (a mound sitting on the ground)."""
@@ -398,6 +419,8 @@ class Model:
         obj = bpy.data.objects.new(part.name, mesh)
         collection.objects.link(obj)
         obj.location = part.pivot - parent_pivot
+        if any(part.rotation):
+            obj.rotation_euler = [math.radians(a) for a in part.rotation]
         if parent is not None:
             obj.parent = parent
         for child in part.children:

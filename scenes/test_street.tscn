@@ -1,4 +1,4 @@
-[gd_scene load_steps=58 format=3]
+[gd_scene load_steps=71 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="0_player"]
 [ext_resource type="Script" path="res://scripts/road_grid.gd" id="0_roadgrid"]
@@ -57,6 +57,19 @@
 [ext_resource type="Script" path="res://scripts/falling_leaves.gd" id="63_falling_leaves"]
 [ext_resource type="PackedScene" path="res://props/lamp_post.tscn" id="64_lamp_post"]
 [ext_resource type="Script" path="res://scripts/day_night.gd" id="65_day_night"]
+[ext_resource type="PackedScene" path="res://props/cat_black.tscn" id="p_cat_black"]
+[ext_resource type="PackedScene" path="res://props/cat_orange.tscn" id="p_cat_orange"]
+[ext_resource type="PackedScene" path="res://props/dog_golden.tscn" id="p_dog_golden"]
+[ext_resource type="PackedScene" path="res://props/dog_spotted.tscn" id="p_dog_spotted"]
+[ext_resource type="PackedScene" path="res://props/kid_bike_blue.tscn" id="p_kid_bike_blue"]
+[ext_resource type="PackedScene" path="res://props/kid_bike_red.tscn" id="p_kid_bike_red"]
+[ext_resource type="PackedScene" path="res://props/kid_scooter_orange.tscn" id="p_kid_scooter_orange"]
+[ext_resource type="PackedScene" path="res://props/kid_scooter_pink.tscn" id="p_kid_scooter_pink"]
+[ext_resource type="PackedScene" path="res://props/neighbor_dad.tscn" id="p_neighbor_dad"]
+[ext_resource type="PackedScene" path="res://props/neighbor_grandma.tscn" id="p_neighbor_grandma"]
+[ext_resource type="PackedScene" path="res://props/neighbor_grandpa.tscn" id="p_neighbor_grandpa"]
+[ext_resource type="PackedScene" path="res://props/neighbor_mom.tscn" id="p_neighbor_mom"]
+[ext_resource type="PackedScene" path="res://props/squirrel.tscn" id="p_squirrel"]
 
 [node name="TestStreet" type="Node3D"]
 
@@ -1105,6 +1118,60 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.75, 0.15, 50)
 
 [node name="lamp_post6" parent="Props" instance=ExtResource("64_lamp_post")]
 transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.75, 0.15, 109.5)
+
+[node name="People" type="Node3D" parent="."]
+
+[node name="kid_scooter_pink" parent="People" instance=ExtResource("p_kid_scooter_pink")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.3, 0.15, 89.0)
+
+[node name="kid_bike_blue" parent="People" instance=ExtResource("p_kid_bike_blue")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.25, 0.15, 86.5)
+
+[node name="kid_bike_red" parent="People" instance=ExtResource("p_kid_bike_red")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 58.0)
+ride_distance = 34.0
+
+[node name="kid_scooter_orange" parent="People" instance=ExtResource("p_kid_scooter_orange")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.25, 0.15, 66.0)
+ride_distance = 30.0
+
+[node name="neighbor_dad" parent="People" instance=ExtResource("p_neighbor_dad")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 11.5, 0, 84.0)
+
+[node name="neighbor_mom" parent="People" instance=ExtResource("p_neighbor_mom")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -5.3, 0.15, 108.0)
+stroll_distance = 20.0
+
+[node name="neighbor_grandma" parent="People" instance=ExtResource("p_neighbor_grandma")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.6, 0, 100.5)
+
+[node name="neighbor_grandpa" parent="People" instance=ExtResource("p_neighbor_grandpa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.3, 0.15, 48.0)
+
+[node name="dog_golden" parent="People" instance=ExtResource("p_dog_golden")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12.5, 0, 95.0)
+yard_radius = 3.0
+
+[node name="dog_spotted" parent="People" instance=ExtResource("p_dog_spotted")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 12.0, 0, 73.0)
+yard_radius = 2.5
+
+[node name="cat_orange" parent="People" instance=ExtResource("p_cat_orange")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.2, 0, 79.0)
+yard_radius = 1.5
+
+[node name="cat_black" parent="People" instance=ExtResource("p_cat_black")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7.4, 0.1, 104.0)
+yard_radius = 1.2
+
+[node name="squirrel" parent="People" instance=ExtResource("p_squirrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0.1, 89.5)
+
+[node name="squirrel2" parent="People" instance=ExtResource("p_squirrel")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 4.0, 0.1, 95.0)
+
+[node name="squirrel3" parent="People" instance=ExtResource("p_squirrel")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.9, 0.1, 77.5)
 
 [node name="DayNight" type="Node" parent="."]
 script = ExtResource("65_day_night")
