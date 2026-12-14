@@ -5,8 +5,9 @@ extends Node
 ## Put one in a level (the test street and new neighborhoods have one). It
 ## moves the sun across the sky, dims the sky and the light at dusk, brings
 ## out a cool moonlight at night, and turns on the night lights: the string
-## lights on the street trees, the lamp posts, and any light in the
-## "night_lights" group.
+## lights on the street trees, the lamp posts, the Christmas lights on the
+## houses, and any light in the "night_lights" group. A light in that group can
+## have its own night brightness in a "night_energy" metadata value.
 ##
 ## Press F8 in the game to jump ahead 3 hours (handy to see the night).
 ##
@@ -138,9 +139,10 @@ func _apply() -> void:
 			_glow.remove_at(i)
 			continue
 		mat.emission_energy_multiplier = lerpf(entry[1], maxf(entry[1], bulb_glow), night)
+	ChristmasLights.set_night(night)
 	for light in get_tree().get_nodes_in_group("night_lights"):
 		if light is Light3D:
-			light.light_energy = night_light_energy * night
+			light.light_energy = float(light.get_meta("night_energy", night_light_energy)) * night
 			light.visible = night > 0.01
 
 
