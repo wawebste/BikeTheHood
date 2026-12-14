@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/people/kid_rider.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/kid_bike_blue.glb" id="2_model"]
+
+[node name="kid_bike_blue" type="Node3D"]
+script = ExtResource("1_script")
+metadata/builder_category = "People & Pets"
+
+[node name="Model" parent="." instance=ExtResource("2_model")]

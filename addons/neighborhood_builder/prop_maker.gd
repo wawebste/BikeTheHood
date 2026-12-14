@@ -19,6 +19,16 @@ const FLAT_HEIGHT := 0.3
 ## real life, so the kid on the bike feels small in a big world.
 const STORYBOOK_SCALE := 1.3
 const VEHICLE_WORDS := ["car", "wagon", "truck", "van", "bus"]
+## Models that are only ever held by someone (not placed on their own).
+const HELD_MODELS := ["rake", "acorn"]
+## Scripts that make people and animals move, picked by file name.
+const PEOPLE_SCRIPTS := {
+	"kid_": "res://scripts/people/kid_rider.gd",
+	"dog_": "res://scripts/people/pet.gd",
+	"cat_": "res://scripts/people/pet.gd",
+	"squirrel": "res://scripts/people/squirrel.gd",
+	"": "res://scripts/people/neighbor.gd",
+}
 
 
 ## Returns the names of the props it made.
@@ -31,8 +41,8 @@ static func make_missing_props() -> PackedStringArray:
 		if ext != "glb" and ext != "gltf":
 			continue
 		var base := file.get_basename()
-		if base == "kid_bmx":
-			continue  # the player bike, not a prop
+		if base == "kid_bmx" or base in HELD_MODELS:
+			continue  # the player bike / things people hold, not props
 		var out_path := Catalog.PROPS_DIR.path_join(base + ".tscn")
 		if ResourceLoader.exists(out_path):
 			continue
@@ -64,7 +74,18 @@ static func make_prop(model_path: String, out_path: String) -> bool:
 
 	var root: Node3D
 	var is_flat := box.size.y < FLAT_HEIGHT
-	if category == "Roads" or is_flat:
+	if category == "People & Pets":
+		# They walk about on their own, with no collision (the bike can't
+		# bump into them; they get out of its way instead).
+		root = Node3D.new()
+		for prefix in PEOPLE_SCRIPTS:
+			if base.begins_with(prefix):
+				root.set_script(load(PEOPLE_SCRIPTS[prefix]))
+				break
+		if base.begins_with("cat_"):
+			root.set("kind", 1)
+		root.set_meta("builder_category", category)
+	elif category == "Roads" or is_flat:
 		root = Node3D.new()
 	else:
 		root = StaticBody3D.new()
