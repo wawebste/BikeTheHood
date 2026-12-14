@@ -20,6 +20,12 @@ extends CharacterBody3D
 @export var turn_rate: float = 2.4
 @export var hop_speed: float = 4.5
 @export var gravity: float = 20.0
+## Off while a menu is showing: the bike stands still and ignores the pedals,
+## steering and camera controls (the title screen uses this).
+@export var controls_enabled: bool = true
+## Paint the bike and helmet with the colors picked on the title screen
+## (saved by the Game autoload). Turn off for bikes that aren't the player's.
+@export var use_saved_look: bool = true
 
 @export_group("Skids and crashes")
 ## Braking above this speed (m/s) skids the back tire.
@@ -48,6 +54,8 @@ extends CharacterBody3D
 var speed: float = 0.0
 ## Steering input from -1 (right) to 1 (left), read by BikeAnimator.
 var steer_input: float = 0.0
+## How hard the pedals are pushed, 0 to 1, read by BikeAnimator.
+var pedal_input: float = 0.0
 ## True while the back tire is skidding (braking hard, or turning hard at speed).
 var skidding: bool = false
 ## True from a crash until the kid is back on the bike. Controls are off.
@@ -91,6 +99,9 @@ func _ready() -> void:
 		lean.reparent(_smooth, false)
 	camera.global_position = _camera_target()
 	camera.look_at(_look_point(), Vector3.UP)
+	var game := get_node_or_null("/root/Game")
+	if use_saved_look and game:
+		game.style_bike(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -100,10 +111,15 @@ func _physics_process(delta: float) -> void:
 		_curr_xform = global_transform
 		return
 
-	var pedal: float = Input.get_action_strength("bike_pedal")
-	var brake: float = Input.get_action_strength("bike_brake")
-	var steer: float = Input.get_axis("bike_steer_right", "bike_steer_left")
+	var pedal: float = 0.0
+	var brake: float = 0.0
+	var steer: float = 0.0
+	if controls_enabled:
+		pedal = Input.get_action_strength("bike_pedal")
+		brake = Input.get_action_strength("bike_brake")
+		steer = Input.get_axis("bike_steer_right", "bike_steer_left")
 	steer_input = steer
+	pedal_input = pedal
 
 	if pedal > 0.0:
 		speed = move_toward(speed, max_speed * pedal, acceleration * delta)
@@ -125,7 +141,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * speed
 	if is_on_floor():
 		velocity.y = 0.0
-		if Input.is_action_just_pressed("bike_hop"):
+		if controls_enabled and Input.is_action_just_pressed("bike_hop"):
 			velocity.y = hop_speed
 	else:
 		velocity.y -= gravity * delta
@@ -180,6 +196,8 @@ func _crash_physics(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -197,7 +215,7 @@ func _process(delta: float) -> void:
 	var stick := Vector2(
 		Input.get_axis("camera_left", "camera_right"),
 		Input.get_axis("camera_up", "camera_down"))
-	if stick.length() > 0.0:
+	if stick.length() > 0.0 and controls_enabled:
 		var y_sign: float = -1.0 if invert_camera_y else 1.0
 		_orbit_camera(-stick.x * stick_sensitivity * delta, stick.y * stick_sensitivity * delta * y_sign)
 

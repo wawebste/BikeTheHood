@@ -1,0 +1,81 @@
+extends CanvasLayer
+## The pause menu, opened by Game with Esc or the gamepad's Start/Menu button.
+## Stops the world while it's open.
+
+var _dim: ColorRect
+var _main: PanelContainer
+var _settings: SettingsPanel
+var _resume: Button
+var _was_mouse_mode: Input.MouseMode
+
+
+func _ready() -> void:
+	layer = 50
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	_was_mouse_mode = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = KidTheme.get_theme()
+	add_child(root)
+	_dim = ColorRect.new()
+	_dim.color = Color(0.1, 0.06, 0.03, 0.45)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+
+	_main = PanelContainer.new()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_main.add_child(box)
+	var heading := KidTheme.make_heading("Paused", 56)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	_resume = KidTheme.make_button("Keep Riding")
+	_resume.pressed.connect(close)
+	box.add_child(_resume)
+	var settings := KidTheme.make_button("Settings")
+	settings.pressed.connect(_show_settings)
+	box.add_child(settings)
+	var title := KidTheme.make_button("Start Screen")
+	title.pressed.connect(Game.go_to_title)
+	box.add_child(title)
+	center.add_child(_main)
+
+	_settings = SettingsPanel.new()
+	_settings.visible = false
+	_settings.back_pressed.connect(_show_main)
+	center.add_child(_settings)
+	_resume.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _main.visible:
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = _was_mouse_mode
+	queue_free()
+
+
+func _show_settings() -> void:
+	_main.visible = false
+	_settings.visible = true
+	_settings.first_focus.grab_focus()
+
+
+func _show_main() -> void:
+	_settings.visible = false
+	_main.visible = true
+	_resume.grab_focus()
