@@ -7,6 +7,7 @@ extends CharacterBody3D
 ## Gamepad (Steam Deck too): right trigger = pedal, left trigger = brake,
 ## left stick = steer, A / bottom button = bunny hop,
 ## X / left button or right bumper = wheelie (hold).
+## E / Y = ring the bell (see BikeSounds).
 ##
 ## Hills: the bike slows down going up and picks up speed going down. Let go
 ## of the pedals to coast: the pedals stop and the kid stands up.

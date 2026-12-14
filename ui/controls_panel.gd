@@ -11,6 +11,7 @@ const ROWS := [
 	["Steer", "A D or ← →", "Left stick"],
 	["Bunny hop (hold = higher)", "Space", "A"],
 	["Wheelie (hold)", "Shift", "X or right bumper"],
+	["Ring the bell", "E", "Y"],
 	["Look around", "Mouse", "Right stick"],
 	["Pause", "Esc", "Menu ☰"],
 ]

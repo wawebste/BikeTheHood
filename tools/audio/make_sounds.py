@@ -1,0 +1,480 @@
+"""Makes every sound effect in sounds/ from scratch (no recordings).
+
+Run it from the repository folder:
+
+    python tools/audio/make_sounds.py
+
+It only needs Python 3 and numpy. Every sound is built from noise, sine
+waves and filters, so there are no outside licenses to track: the sounds are
+part of this project (see sounds/LICENSE.md).
+
+Loops are made with FFT filtering, which wraps around, so they repeat with no
+click. Their WAV files carry a "smpl" chunk with the loop points, which Godot
+reads on import (Loop Mode: Detect From WAV).
+
+Change a recipe below and run it again to tweak a sound. The game picks the
+new files up the next time the editor imports them.
+"""
+
+import os
+import struct
+import sys
+
+import numpy as np
+
+RATE = 44100
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "sounds")
+rng = np.random.default_rng(7)
+
+
+# ------------------------------------------------------------------ helpers
+
+def t_axis(seconds):
+    return np.arange(int(seconds * RATE)) / RATE
+
+
+def noise(seconds):
+    return rng.standard_normal(int(seconds * RATE))
+
+
+def shape(x, gain_of_freq):
+    """Filter x in the frequency domain. The filter wraps around (good for loops)."""
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1.0 / RATE)
+    return np.fft.irfft(spec * gain_of_freq(f), len(x))
+
+
+def band(lo, hi, soft=1.0):
+    """Smooth band-pass gain: lo and hi in Hz."""
+    def g(f):
+        f = np.maximum(f, 1.0)
+        a = 1.0 / (1.0 + (lo / f) ** (2 * soft)) if lo > 0 else 1.0
+        b = 1.0 / (1.0 + (f / hi) ** (2 * soft)) if hi > 0 else 1.0
+        return a * b
+    return g
+
+
+def peak(center, width):
+    def g(f):
+        return np.exp(-0.5 * ((f - center) / width) ** 2)
+    return g
+
+
+def lowpass_noise(seconds, hi, lo=20.0):
+    return shape(noise(seconds), band(lo, hi))
+
+
+def env_ad(n, attack, decay, curve=1.0):
+    """Attack then exponential decay, n samples long. Times in seconds."""
+    t = np.arange(n) / RATE
+    a = np.clip(t / max(attack, 1e-4), 0, 1)
+    d = np.exp(-np.maximum(t - attack, 0) / max(decay, 1e-4))
+    return (a ** curve) * d
+
+
+def tone(freq_curve, amp=None):
+    """Sine wave following a frequency curve (array, Hz)."""
+    phase = 2 * np.pi * np.cumsum(freq_curve) / RATE
+    y = np.sin(phase)
+    return y if amp is None else y * amp
+
+
+def place(buf, clip, at_seconds, gain=1.0):
+    i = int(at_seconds * RATE)
+    if i >= len(buf):
+        return
+    n = min(len(clip), len(buf) - i)
+    buf[i:i + n] += clip[:n] * gain
+
+
+def place_wrap(buf, clip, at_seconds, gain=1.0):
+    """Like place, but anything past the end wraps to the start (for loops)."""
+    i = int(at_seconds * RATE) % len(buf)
+    idx = (np.arange(len(clip)) + i) % len(buf)
+    np.add.at(buf, idx, clip * gain)
+
+
+def fade(x, fin=0.005, fout=0.02):
+    x = x.copy()
+    a = int(fin * RATE)
+    b = int(fout * RATE)
+    if a:
+        x[:a] *= np.linspace(0, 1, a)
+    if b:
+        x[-b:] *= np.linspace(1, 0, b)
+    return x
+
+
+def normalize(x, peak_db):
+    p = np.max(np.abs(x))
+    if p < 1e-9:
+        return x
+    return x / p * (10 ** (peak_db / 20.0))
+
+
+def write(name, x, peak_db=-3.0, loop=False):
+    x = normalize(x, peak_db)
+    if not loop:
+        x = fade(x, 0.002, 0.01)
+    pcm = np.clip(np.round(x * 32767), -32768, 32767).astype("<i2").tobytes()
+    chunks = b""
+    fmt = struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+    chunks += b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    chunks += b"data" + struct.pack("<I", len(pcm)) + pcm
+    if loop:
+        # smpl chunk with one forward loop over the whole sound.
+        smpl = struct.pack("<9I", 0, 0, int(1e9 / RATE), 60, 0, 0, 0, 1, 0)
+        smpl += struct.pack("<6I", 0, 0, 0, len(x) - 1, 0, 0)
+        chunks += b"smpl" + struct.pack("<I", len(smpl)) + smpl
+    data = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks
+    path = os.path.join(OUT, name + ".wav")
+    with open(path, "wb") as f:
+        f.write(data)
+    print("%-22s %5.2f s %s" % (name, len(x) / RATE, "loop" if loop else ""))
+
+
+def click(length=0.006, bright=4000.0, body=None):
+    """A tiny mechanical tick."""
+    n = int(length * RATE)
+    x = rng.standard_normal(n) * env_ad(n, 0.0003, length / 4)
+    x = shape(np.pad(x, (0, n)), band(bright * 0.4, bright * 2.0))[: n * 2]
+    if body:
+        t = np.arange(len(x)) / RATE
+        x += 0.6 * np.sin(2 * np.pi * body * t) * np.exp(-t / (length / 2))
+    return x
+
+
+# ------------------------------------------------------------------ the bike
+
+def roll_asphalt():
+    # Tires humming on smooth asphalt: low, soft rumble with a little grit.
+    s = 3.0
+    rumble = shape(noise(s), band(60, 380))
+    grit = shape(noise(s), band(900, 3000)) * 0.12
+    # Small pebbles popping now and then.
+    pops = np.zeros(int(s * RATE))
+    for _ in range(18):
+        place_wrap(pops, click(0.004, 2500.0), rng.uniform(0, s), rng.uniform(0.05, 0.2))
+    write("roll_asphalt", rumble + grit + pops, -4, loop=True)
+
+
+def roll_grass():
+    # Swishing through grass: airy, brushing noise that comes and goes.
+    s = 3.0
+    t = t_axis(s)
+    swish = shape(noise(s), band(1200, 5500)) * 0.5
+    wobble = 0.6 + 0.4 * np.sin(2 * np.pi * 3 * t / s * 3) * np.sin(2 * np.pi * 5 * t / s)
+    rumble = shape(noise(s), band(40, 200)) * 0.8
+    crackle = np.zeros(len(t))
+    for _ in range(60):
+        place_wrap(crackle, click(0.003, 3500.0), rng.uniform(0, s), rng.uniform(0.02, 0.08))
+    write("roll_grass", swish * wobble + rumble + crackle, -4, loop=True)
+
+
+def roll_wood():
+    # Rolling over boards (bridges, ramps): hollow knocks.
+    s = 2.0
+    t = t_axis(s)
+    base = shape(noise(s), band(80, 500)) * 0.6
+    knock = np.zeros(len(t))
+    for i in range(8):
+        n = int(0.08 * RATE)
+        tt = np.arange(n) / RATE
+        k = np.sin(2 * np.pi * 180 * tt) * np.exp(-tt / 0.02) + 0.3 * rng.standard_normal(n) * np.exp(-tt / 0.005)
+        place_wrap(knock, k, i * s / 8 + rng.uniform(0, 0.02), 0.5)
+    write("roll_wood", base + knock, -5, loop=True)
+
+
+def freewheel():
+    # The tick-tick-tick of the back hub while coasting. At pitch 1 this is
+    # about 4 m/s; the game speeds it up and slows it down with the bike.
+    s = 2.0
+    buf = np.zeros(int(s * RATE))
+    rate = 22  # ticks per second
+    for i in range(int(s * rate)):
+        c = click(0.005, 5200.0, body=2600.0)
+        place_wrap(buf, c, i / rate + rng.uniform(-0.002, 0.002), rng.uniform(0.75, 1.0))
+    write("freewheel", buf, -6, loop=True)
+
+
+def chain():
+    # Pedaling: a soft chain whir with a gentle double click per crank turn.
+    s = 2.0
+    t = t_axis(s)
+    whir = shape(noise(s), peak(1700, 500)) * 0.25
+    pulse = 0.65 + 0.35 * np.sin(2 * np.pi * 2 * t) ** 2
+    clicks = np.zeros(len(t))
+    for i in range(4):
+        place_wrap(clicks, click(0.006, 3000.0, body=900.0), i * 0.5, 0.6)
+        place_wrap(clicks, click(0.005, 3500.0), i * 0.5 + 0.25, 0.35)
+    write("chain", whir * pulse + clicks, -8, loop=True)
+
+
+def skid():
+    # Back tire sliding: a breathy "shhhh" with a soft rubbery hum, not a screech.
+    s = 1.5
+    t = t_axis(s)
+    hiss = shape(noise(s), band(700, 2600, 1.5))
+    hum = shape(noise(s), peak(420, 60)) * 0.8
+    gravel = np.zeros(len(t))
+    for _ in range(40):
+        place_wrap(gravel, click(0.003, 3000.0), rng.uniform(0, s), rng.uniform(0.05, 0.25))
+    write("skid", hiss + hum + gravel, -6, loop=True)
+
+
+def hop():
+    # A quick little "fwip" as the bike pops up.
+    s = 0.28
+    n = int(s * RATE)
+    t = np.arange(n) / RATE
+    air = shape(noise(s), band(500, 4000)) * env_ad(n, 0.05, 0.06, 2.0)
+    f = 380 + 900 * (t / s)
+    up = tone(f) * env_ad(n, 0.01, 0.06) * 0.25
+    write("hop", air + up, -9)
+
+
+def land():
+    # Tires thump down and the chain rattles a bit.
+    s = 0.5
+    n = int(s * RATE)
+    t = np.arange(n) / RATE
+    thump = np.sin(2 * np.pi * (70 + 60 * np.exp(-t / 0.03)) * t) * np.exp(-t / 0.07)
+    smack = shape(noise(s), band(150, 1200)) * env_ad(n, 0.001, 0.03)
+    rattle = np.zeros(n)
+    for i in range(7):
+        place(rattle, click(0.004, 4200.0), 0.02 + i * 0.022 + rng.uniform(0, 0.01), 0.5 * (0.75 ** i))
+    write("land", thump + 0.6 * smack + rattle, -4)
+
+
+def crash():
+    # A cartoony tumble: a soft bonk, the bike clattering down, a "boing"
+    # and a little twinkle for the stars. No harsh metal.
+    s = 1.6
+    n = int(s * RATE)
+    buf = np.zeros(n)
+    m = int(0.25 * RATE)
+    tt = np.arange(m) / RATE
+    bonk = np.sin(2 * np.pi * (220 * np.exp(-tt / 0.08) + 90) * tt) * np.exp(-tt / 0.06)
+    place(buf, bonk, 0.0, 1.0)
+    place(buf, shape(noise(0.25), band(100, 900)) * env_ad(m, 0.001, 0.04), 0.0, 0.6)
+    for i in range(9):
+        c = click(0.007, rng.uniform(2500, 4500), body=rng.uniform(500, 900))
+        place(buf, c, 0.12 + i * 0.045 + rng.uniform(0, 0.02), 0.6 * (0.85 ** i))
+    m = int(0.25 * RATE)
+    tt = np.arange(m) / RATE
+    thud = np.sin(2 * np.pi * 80 * tt) * np.exp(-tt / 0.06)
+    place(buf, thud, 0.32, 0.6)
+    # boing: a springy wobble falling in pitch
+    m = int(0.6 * RATE)
+    tt = np.arange(m) / RATE
+    f = 520 * np.exp(-tt / 0.5) + 160 + 40 * np.sin(2 * np.pi * 14 * tt) * np.exp(-tt / 0.3)
+    place(buf, tone(f) * env_ad(m, 0.005, 0.2), 0.2, 0.35)
+    # twinkle: three little bell notes
+    for i, note in enumerate([1568, 2093, 2637]):
+        m = int(0.5 * RATE)
+        tt = np.arange(m) / RATE
+        bell = (np.sin(2 * np.pi * note * tt) + 0.3 * np.sin(2 * np.pi * note * 2.76 * tt)) * np.exp(-tt / 0.15)
+        place(buf, bell, 0.75 + i * 0.09, 0.18)
+    write("crash", buf, -3)
+
+
+def bell():
+    # A classic "ding-ding" bike bell.
+    s = 1.3
+    n = int(s * RATE)
+    buf = np.zeros(n)
+    for at in (0.0, 0.18):
+        m = int(1.1 * RATE)
+        tt = np.arange(m) / RATE
+        f0 = 2350
+        ring = (np.sin(2 * np.pi * f0 * tt) * np.exp(-tt / 0.45)
+                + 0.45 * np.sin(2 * np.pi * f0 * 1.51 * tt) * np.exp(-tt / 0.25)
+                + 0.25 * np.sin(2 * np.pi * f0 * 2.33 * tt) * np.exp(-tt / 0.12)
+                + 0.15 * np.sin(2 * np.pi * (f0 + 7) * tt) * np.exp(-tt / 0.45))
+        ring *= env_ad(m, 0.001, 10.0)
+        ping = click(0.004, 6000.0)
+        place(buf, ring, at, 1.0)
+        place(buf, ping, at, 0.4)
+    write("bell", buf, -6)
+
+
+# ------------------------------------------------------------------ leaves
+
+def leaves(i):
+    # Crunchy dry leaves bursting up: lots of tiny crackles in a soft rush.
+    s = 0.9
+    n = int(s * RATE)
+    t = np.arange(n) / RATE
+    rush_env = env_ad(n, 0.03, 0.18 + 0.05 * i)
+    rush = shape(noise(s), band(1500, 7000)) * rush_env * 0.5
+    crackle = np.zeros(n)
+    count = 140 + 30 * i
+    for _ in range(count):
+        at = abs(rng.normal(0.08, 0.18))
+        g = np.exp(-at / 0.25) * rng.uniform(0.2, 1.0)
+        place(crackle, click(rng.uniform(0.002, 0.006), rng.uniform(2500, 6500)), at, g)
+    write("leaves_%d" % (i + 1), rush + crackle, -5)
+
+
+# ------------------------------------------------------------------ outdoors
+
+def wind():
+    # Soft breeze that swells and settles.
+    s = 8.0
+    t = t_axis(s)
+    low = shape(noise(s), band(80, 500))
+    high = shape(noise(s), peak(900, 350)) * 0.35
+    swell = 0.55 + 0.25 * np.sin(2 * np.pi * t / s) + 0.2 * np.sin(2 * np.pi * 3 * t / s + 1.0)
+    gust = 0.5 + 0.5 * np.sin(2 * np.pi * 2 * t / s + 2.0)
+    write("wind", low * swell + high * gust * swell, -8, loop=True)
+
+
+def crickets():
+    # A few crickets chirping at night, each at its own pitch and pace.
+    s = 6.0
+    buf = np.zeros(int(s * RATE))
+    for c, (freq, every, pulses, gain) in enumerate([
+            (4300, 0.75, 3, 1.0), (4700, 0.6, 2, 0.6), (3950, 1.0, 4, 0.45), (5100, 0.5, 2, 0.3)]):
+        start = rng.uniform(0, every)
+        k = 0
+        while start + k * every < s:
+            for p in range(pulses):
+                m = int(0.022 * RATE)
+                tt = np.arange(m) / RATE
+                pulse = np.sin(2 * np.pi * freq * tt) * np.sin(np.pi * tt / tt[-1]) ** 2
+                place_wrap(buf, pulse, start + k * every + p * 0.04, gain)
+            k += 1
+    # very soft night air under them
+    buf += shape(noise(s), band(100, 600)) * 0.03
+    write("crickets", buf, -10, loop=True)
+
+
+def bird(kind, idx):
+    if kind == "whistle":
+        # Two clear whistled notes, the second lower ("fee-bee").
+        s = 0.9
+        n = int(s * RATE)
+        buf = np.zeros(n)
+        for at, f0, f1, d in ((0.0, 3900, 3800, 0.3), (0.38, 3300, 3200, 0.35)):
+            m = int(d * RATE)
+            tt = np.arange(m) / RATE
+            f = np.linspace(f0, f1, m) + 30 * np.sin(2 * np.pi * 30 * tt)
+            place(buf, tone(f) * np.sin(np.pi * tt / d) ** 0.6, at, 1.0)
+    elif kind == "trill":
+        # A quick run of little chirps.
+        s = 0.9
+        n = int(s * RATE)
+        buf = np.zeros(n)
+        for i in range(10):
+            m = int(0.045 * RATE)
+            tt = np.arange(m) / RATE
+            f = 4800 - 2200 * tt / tt[-1]
+            place(buf, tone(f) * np.sin(np.pi * tt / tt[-1]), i * 0.065, 1.0 - i * 0.05)
+    elif kind == "chirp":
+        # A couple of sparrow-like "chip" notes.
+        s = 0.6
+        n = int(s * RATE)
+        buf = np.zeros(n)
+        for i in range(3):
+            m = int(0.07 * RATE)
+            tt = np.arange(m) / RATE
+            f = 3000 + 2500 * np.sin(np.pi * tt / tt[-1])
+            place(buf, tone(f) * np.sin(np.pi * tt / tt[-1]) ** 2, i * 0.15 + rng.uniform(0, 0.03), 1.0)
+    else:  # "coo": a mourning dove far away
+        s = 1.8
+        n = int(s * RATE)
+        buf = np.zeros(n)
+        for at, d, f0, f1 in ((0.0, 0.45, 560, 620), (0.55, 0.3, 520, 500), (0.95, 0.3, 500, 480), (1.35, 0.3, 490, 470)):
+            m = int(d * RATE)
+            tt = np.arange(m) / RATE
+            f = np.linspace(f0, f1, m)
+            v = tone(f) + 0.3 * tone(f * 2)
+            place(buf, v * np.sin(np.pi * tt / d) ** 1.5, at, 1.0)
+    write("bird_%d" % idx, buf, -14)
+
+
+def bark(name, far):
+    # "Woof woof": a short, rounded bark. far=True dulls it like a dog down the street.
+    s = 0.9
+    n = int(s * RATE)
+    buf = np.zeros(n)
+    for at, f0 in ((0.0, 420), (0.32, 390)):
+        m = int(0.2 * RATE)
+        tt = np.arange(m) / RATE
+        f = f0 * (1.0 + 0.35 * np.exp(-tt / 0.03)) * (1.0 - 0.25 * tt / 0.2)
+        ph = 2 * np.pi * np.cumsum(f) / RATE
+        voice = sum(np.sin(k * ph) / k for k in range(1, 9))
+        # a mouth shape (formants) makes it sound like a "wuf", not a beep
+        voice = np.pad(voice, (0, m))
+        voice = shape(voice, lambda fr: peak(600, 250)(fr) + 0.6 * peak(1300, 400)(fr) + 0.2 * peak(2600, 600)(fr))[:m]
+        breath = shape(noise(0.2), band(400, 3000)) * 0.15
+        e = env_ad(m, 0.008, 0.06)
+        place(buf, (voice + breath) * e, at, 1.0)
+    if far:
+        buf = shape(buf, band(120, 1300))
+    write(name, buf, -12 if far else -6)
+
+
+def owl():
+    # A gentle "hoo, hoo-hoo" for the night.
+    s = 1.6
+    n = int(s * RATE)
+    buf = np.zeros(n)
+    for at, d in ((0.0, 0.35), (0.6, 0.18), (0.85, 0.4)):
+        m = int(d * RATE)
+        tt = np.arange(m) / RATE
+        f = 380 + 25 * np.sin(np.pi * tt / d)
+        v = tone(f) + 0.15 * tone(f * 2) + 0.05 * shape(noise(d), band(300, 900))
+        place(buf, v * np.sin(np.pi * tt / d) ** 1.2, at, 1.0)
+    write("owl", buf, -12)
+
+
+# ------------------------------------------------------------------ menus
+
+def ui_note(freqs, step, length, decay):
+    n = int((step * (len(freqs) - 1) + length) * RATE)
+    buf = np.zeros(n)
+    for i, f in enumerate(freqs):
+        m = int(length * RATE)
+        tt = np.arange(m) / RATE
+        # marimba-ish: fundamental plus a soft 4th harmonic, quick decay
+        v = (np.sin(2 * np.pi * f * tt) + 0.25 * np.sin(2 * np.pi * f * 4 * tt) * np.exp(-tt / 0.02))
+        place(buf, v * env_ad(m, 0.002, decay), i * step, 1.0)
+    return buf
+
+
+def ui_sounds():
+    write("ui_move", ui_note([1320], 0, 0.08, 0.025), -16)
+    write("ui_select", ui_note([784, 1175], 0.07, 0.22, 0.07), -10)
+    write("ui_back", ui_note([988, 659], 0.07, 0.22, 0.07), -11)
+    write("ui_toggle", ui_note([1047], 0, 0.12, 0.04), -13)
+    write("ui_ride", ui_note([523, 659, 784, 1047], 0.08, 0.4, 0.12), -8)
+    write("ui_pause", ui_note([880, 698], 0.06, 0.2, 0.06), -13)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    roll_asphalt()
+    roll_grass()
+    roll_wood()
+    freewheel()
+    chain()
+    skid()
+    hop()
+    land()
+    crash()
+    bell()
+    for i in range(3):
+        leaves(i)
+    wind()
+    crickets()
+    for i, kind in enumerate(["whistle", "trill", "chirp", "coo"]):
+        bird(kind, i + 1)
+    bark("dog_far", True)
+    bark("dog_woof", False)
+    owl()
+    ui_sounds()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -213,6 +213,9 @@ static func _find_color(list: Array, name: String, fallback: int) -> int:
 
 func open_pause_menu() -> void:
 	_pause_menu = preload("res://ui/pause_menu.gd").new()
+	var sound := get_node_or_null("/root/Sound")
+	if sound:
+		sound.play_ui("pause")
 	add_child(_pause_menu)
 
 
