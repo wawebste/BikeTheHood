@@ -155,7 +155,7 @@ shape (Ctrl+Z puts the flat ground back).
 
 ### Roads
 
-* Roads always snap to the 12 m road grid, so they line up.
+* Roads always snap to the 16 m road grid, so they line up.
 * **Paint** with `road_straight` to draw a road: drag along where it should
   go and the pieces turn to follow your mouse.
 * **Place** a corner, T or straight on top of an existing road to swap it.
@@ -184,14 +184,18 @@ nodes, so the ground, sun and bike are safe.
 
 The world is "storybook big", so a kid on a bike feels small:
 
-* **Road tiles are 12 × 12 m**: a 6.2 m road, a curb, a 1.2 m grass strip
+* **Road tiles are 16 × 16 m**: a 10 m road, a curb, a 1.3 m grass strip
   (the "devil strip", where the street trees, mailboxes, lamps and poles
   go) and a 1.55 m sidewalk on each side, like the street in the photo.
-  They're made at full size by the Blender generator
-  (`tools/blender/bth_models/roads.py`).
+  The road has room for two cars to pass each other with a third one
+  parked at the curb (a 2.6 m parking lane and two 3.7 m lanes). Park cars
+  about 3.5 m from the middle of the road. The tiles are made at full size
+  by the Blender generator (`tools/blender/bth_models/roads.py`).
 * **Houses, trees and the car are 1.3x bigger than real life.** The prop
   scenes scale the model, so the `.glb` files stay at real size.
 * Mailboxes, bins, hydrants, fences, bushes and the rider stay real size.
+  Next to 1.3x houses, cars and trees and a wide street, that makes the
+  rider feel small, the way a kid does.
 * The camera rides low, about where a kid's eyes would be (set on the
   BikePlayer in each level: `camera_height` 1.45 m, `camera_distance`
   3.4 m).
@@ -213,7 +217,7 @@ It makes a ready-to-use scene in `props/` that sits on the ground and has
 simple collision (trees get a trunk-only box so you can ride under the
 branches). Houses, trees and vehicles (names with `car`, `wagon`, `truck`,
 `van` or `bus`) are made 1.3x bigger to match the rest. Road tiles are
-stretched to fill 12 m squares. The model shows up in the palette right away. It never changes
+stretched to fill 16 m squares. The model shows up in the palette right away. It never changes
 props that already exist.
 
 To put a prop in a different group than its name suggests, open its scene
@@ -224,8 +228,20 @@ named `builder_category` with the text `Roads`, `Houses`, `Trees`,
 ### Building by hand
 
 You can still build without the panel: drag scenes from `props/` into the
-level. Anything you put inside the **RoadGrid** node snaps to the 12 m grid
+level. Anything you put inside the **RoadGrid** node snaps to the 16 m grid
 and snaps to quarter turns. On flat ground it also stays at height 0.
+
+### Levels made with the old narrow roads
+
+Before December 2026 the road tiles were 12 m with a 6.2 m road, too
+narrow for two cars to pass a parked one. The first time you open a level
+made back then, it moves itself onto the wide roads: every road keeps its
+grid square (now 16 m), things on the sidewalk, in the grass strip or in
+the gutter stay there, parked cars pull over to the curb, the space
+between roads spreads out to fill the bigger blocks, and the hills
+stretch to match. Save the level to keep it, then look over the props
+near the roads: a few may need a nudge. (The code is in
+`scripts/road_widener.gd`.)
 
 ### Road tile directions
 

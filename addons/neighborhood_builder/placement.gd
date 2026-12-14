@@ -6,7 +6,7 @@ extends RefCounted
 ## Used by the Builder panel, and handy for scripts that build levels.
 
 const Catalog := preload("catalog.gd")
-const DEFAULT_CELL := 12.0
+const DEFAULT_CELL := 16.0
 ## Steepest a road tile tilts, in degrees.
 const MAX_RAMP_DEG := 20.0
 ## How far flattened ground blends back into the hills.

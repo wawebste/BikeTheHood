@@ -12,9 +12,13 @@ extends Node3D
 ## "footprint_cells" metadata so they snap to cell corners instead of
 ## cell centers.
 
-@export var cell_size: float = 12.0
+@export var cell_size: float = 16.0
 @export var snap_rotation: bool = true
 @export var keep_on_ground: bool = true
+## Set once the level uses the wide 16 m roads. Levels made with the old
+## 12 m roads don't have it, and get moved onto the wide roads the first
+## time they're opened (see road_widener.gd). Save the level to keep that.
+@export_storage var wide_roads := false
 
 
 func _process(_delta: float) -> void:
@@ -23,7 +27,21 @@ func _process(_delta: float) -> void:
 
 
 func _ready() -> void:
+	if not wide_roads:
+		_widen_old_level()
 	snap_children()
+
+
+func _widen_old_level() -> void:
+	wide_roads = true
+	if get_child_count() == 0:
+		return
+	RoadWidener.widen(self)
+	if Engine.is_editor_hint():
+		print_rich("[b]Neighborhood Builder:[/b] %s was made with the old narrow roads. It's been moved onto the new wide roads. Save the level to keep it, then check the props near the roads." % owner.scene_file_path if owner else name)
+		var editor := Engine.get_singleton("EditorInterface")
+		if editor:
+			editor.mark_scene_as_unsaved()
 
 
 func snap_children() -> void:

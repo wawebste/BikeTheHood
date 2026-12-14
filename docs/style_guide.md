@@ -11,7 +11,7 @@ nothing realistic.
 
 | In the photo | In the game |
 | --- | --- |
-| Tall street trees with straight trunks and the canopy high up, so the street feels like a tunnel of leaves | `tree_street_oak`, planted every 12 m along both sides of the street |
+| Tall street trees with straight trunks and the canopy high up, so the street feels like a tunnel of leaves | `tree_street_oak`, planted in the grass strip, one or two per house, along both sides of the street |
 | Gold, orange, rust and olive leaves, never one flat color | Each tree mixes 4 leaf colors. The Season node turns the other trees autumn colors |
 | Soft, grey-white overcast sky, light without hard sun | `looks/autumn_overcast.tres` with a dimmer, warm sun and soft, see-through shadows |
 | A little haze that makes far-away houses paler | Light fog with aerial perspective |

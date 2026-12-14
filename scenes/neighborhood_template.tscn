@@ -31,6 +31,7 @@ grass_color = Color(0.56, 0.55, 0.32, 1)
 
 [node name="RoadGrid" type="Node3D" parent="."]
 script = ExtResource("1_roadgrid")
+wide_roads = true
 
 [node name="Houses" type="Node3D" parent="."]
 
