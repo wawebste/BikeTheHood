@@ -18,9 +18,19 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | Pedal | W or ↑ | Right trigger |
 | Brake / reverse | S or ↓ | Left trigger |
 | Steer | A D or ← → | Left stick |
-| Hop | Space | A (bottom button) |
+| Bunny hop (hold for a higher hop) | Space | A (bottom button) |
+| Wheelie (hold) | Shift | X (left button) or right bumper |
 | Look around | Mouse (click the game window first) | Right stick (click it to snap back) |
 | Pause menu | Esc | Start / Menu (☰) |
+
+Let go of the pedals to coast: the pedals stop and the kid stands up. Hills
+slow the bike down going up (never below a slow, steady climb) and speed it up
+going down, up to about 12.5 m/s. Rolling off the top of a ramp keeps the
+upward speed, so the bike flies a little. The bunny hop is forgiving: it still
+works just after rolling off an edge, and a press just before landing hops as
+soon as the wheels touch. Wheelies balance themselves. All of this is tunable
+in the **Hills** and **Tricks** groups on the BikePlayer node, and the pause
+menu has a **How to Ride** card with every control.
 
 The camera swings back behind the bike by itself a moment after you stop
 moving it, once you're riding. Sensitivity, invert Y and the recenter timing are
@@ -296,7 +306,12 @@ and `scripts/rider_rig.gd`, on the **Animator** node of `bike_player.tscn`.
 
 * Wheels roll at the bike's real speed.
 * Handlebars and front wheel turn together around a tilted steering axis.
-* The bike leans into turns (more at speed) and tips its nose up on hops.
+* The bike leans into turns (more at speed), tilts with the hill under it and
+  tips its nose up on hops.
+* Coasting stops the pedals with the feet level, and the kid stands up off the
+  seat. Holding the wheelie button lifts the front wheel and the kid leans back.
+* Hard landings squash the bike and kid a little, cartoon style, with a puff of
+  dust on big jumps.
 * The kid pedals: feet and pedals go around the crank while pedaling and stay
   still while coasting, and the knees bend to follow (two-bone IK).
 * The kid's hands stay on the grips, so the arms move when steering.
@@ -340,7 +355,7 @@ blocks, so the rider rig still finds them.
 
 ### Bigger rider moves (waving, tricks)
 
-Moves where the kid's body bends, like waving or standing up on the pedals,
+Moves where the kid's body bends a lot, like waving or a no-hander,
 need a skeleton: separate the kid into its own object in Blender, add an
 armature, make the animations (for example "wave"), and export it as its own
 `.glb`. Godot then plays those clips with an AnimationPlayer.

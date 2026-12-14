@@ -236,6 +236,18 @@ func body_pivot() -> Vector3:
 	return _body_rest.origin
 
 
+## The crank angle (radians, 0 to PI) where both feet are level, front and
+## back, the way kids stand on the pedals when coasting. The other level spot
+## is this plus PI.
+func level_crank_angle() -> float:
+	if _legs.is_empty():
+		return 0.0
+	var off: Vector3 = _legs[0].crank_offset
+	if absf(off.z) < 0.0001:
+		return PI * 0.5
+	return fposmod(atan(off.y / off.z), PI)
+
+
 ## body_delta: how the upper body moved from rest (in bike space).
 ## crank: crank angle in radians. bars_delta: how the handlebars turned from
 ## rest (in bike space).
