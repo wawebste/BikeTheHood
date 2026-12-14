@@ -1,13 +1,16 @@
-"""Road tiles for the 12 m road grid, with a grass strip (a "devil strip")
+"""Road tiles for the 16 m road grid, with a grass strip (a "devil strip")
 between the curb and the sidewalk, like the street in the reference photo.
 
-Every tile is 12 x 12 m, made at full size (the props/ scenes don't stretch
+Every tile is 16 x 16 m, made at full size (the props/ scenes don't stretch
 them). Across a road, from the middle out:
 
-    0    .. 3.1    asphalt (6.2 m wide road), top at 0.05
-    3.1  .. 3.25   concrete curb, top at 0.17
-    3.25 .. 4.45   grass strip for street trees, mailboxes and poles, top at 0.15
-    4.45 .. 6.0    sidewalk, top at 0.17, with a seam every 1.5 m
+    0    .. 5.0    asphalt (10 m wide road), top at 0.05
+    5.0  .. 5.15   concrete curb, top at 0.17
+    5.15 .. 6.45   grass strip for street trees, mailboxes and poles, top at 0.15
+    6.45 .. 8.0    sidewalk, top at 0.17, with a seam every 1.6 m
+
+The road is wide enough for two of the (1.3x size) cars to pass each other
+with a third one parked at the curb: a 2.6 m parking lane and two 3.7 m lanes.
 
 The tiles keep the same openings as the old ones, so levels built with them
 still line up: road_straight runs along Blender Y (Godot Z), road_corner
@@ -24,11 +27,11 @@ from .kit import PALETTE
 
 G = "roads"
 
-ROAD = 3.1       # half the road's width
-CURB = 3.25      # outer edge of the curb
-STRIP = 4.45     # outer edge of the grass strip (where the sidewalk starts)
-HALF = 6.0       # half the tile
-SLAB = 1.5       # sidewalk slab length
+ROAD = 5.0       # half the road's width
+CURB = 5.15      # outer edge of the curb
+STRIP = 6.45     # outer edge of the grass strip (where the sidewalk starts)
+HALF = 8.0       # half the tile
+SLAB = 1.6       # sidewalk slab length (10 slabs per tile, so seams line up)
 
 ASPHALT_TOP, CURB_TOP, GRASS_TOP, WALK_TOP, BOTTOM = 0.05, 0.17, 0.15, 0.17, -0.05
 
@@ -114,7 +117,8 @@ def _seams(p, r, x0, x1, y0, y1):
 
 def _zebra(p, cx, cy, across_x):
     """Zebra stripes centered on (cx, cy). across_x: people walk along X."""
-    stripe, gap, count, length = 0.45, 0.35, 7, 2.2
+    stripe, gap, length = 0.45, 0.35, 2.2
+    count = int((2 * ROAD - 0.8 + gap) // (stripe + gap))  # fill the road, 0.4 m from each curb
     total = count * stripe + (count - 1) * gap
     t = -total / 2
     for _ in range(count):
@@ -125,25 +129,25 @@ def _zebra(p, cx, cy, across_x):
         t += stripe + gap
 
 
-@model("road_straight", G, "12 m straight road with curbs, grass strips and sidewalks. Runs north-south.")
+@model("road_straight", G, "16 m straight road with curbs, grass strips and sidewalks. Runs north-south.")
 def road_straight(m):
     _tile(m, "straight")
     return m
 
 
-@model("road_corner", G, "12 m corner: the road comes in from the front and goes out to the right.")
+@model("road_corner", G, "16 m corner: the road comes in from the front and goes out to the right.")
 def road_corner(m):
     _tile(m, "corner")
     return m
 
 
-@model("road_t_junction", G, "12 m T junction: roads to the front, the back and the right.")
+@model("road_t_junction", G, "16 m T junction: roads to the front, the back and the right.")
 def road_t_junction(m):
     _tile(m, "t")
     return m
 
 
-@model("road_cross", G, "12 m crossroads with a zebra crossing on each side.")
+@model("road_cross", G, "16 m crossroads with a zebra crossing on each side.")
 def road_cross(m):
     p = _tile(m, "cross")
     mid = (ROAD + HALF) / 2
@@ -154,7 +158,7 @@ def road_cross(m):
     return m
 
 
-@model("road_crosswalk", G, "12 m straight road with a zebra crossing across the middle. No painted lines, to match the other road tiles.")
+@model("road_crosswalk", G, "16 m straight road with a zebra crossing across the middle. No painted lines, to match the other road tiles.")
 def road_crosswalk(m):
     p = _tile(m, "straight")
     _zebra(p, 0, 0, True)

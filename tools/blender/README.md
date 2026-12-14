@@ -85,7 +85,7 @@ Pieces that make a street look like the autumn reference photo (see
 
 | Model | Size (m) | Builder group | Notes |
 | --- | --- | --- | --- |
-| `tree_street_oak` | 10.6 tall → 13.8 | Trees | Tall straight trunk with the canopy high up, so you can ride under it. Plant one every 12 m along the street. Autumn colors; the Season node turns it green in summer. |
+| `tree_street_oak` | 10.6 tall → 13.8 | Trees | Tall straight trunk with the canopy high up, so you can ride under it. Plant one or two per house along the street. Autumn colors; the Season node turns it green in summer. |
 | `stone_wall` | 4 long, 0.65 tall | Props | Stacked stones with a cap. Snaps end to end on the 4 m snap. |
 | `stone_planter` | 4 × 1.6 | Plants | Raised bed: stone front wall, mulch, a shrub, silvery plants and grass clumps. |
 | `leaf_litter` | 3 × 2 | Plants | Leaves lying flat. No collision. Paint lots of them in the gutters, on lawns and under trees. |
@@ -118,10 +118,10 @@ shadows, and skipping them keeps the game smooth on a Steam Deck.
 
 ## Road tiles
 
-All five road tiles are made by `bth_models/roads.py`, at full size (12 ×
-12 m, no stretching). Across the road, from the middle out: 6.2 m of
-asphalt, a curb, a 1.2 m grass strip (the "devil strip") and a 1.55 m
-sidewalk with a seam every 1.5 m. The strip and sidewalk wrap around the
+All five road tiles are made by `bth_models/roads.py`, at full size (16 ×
+16 m, no stretching). Across the road, from the middle out: 10 m of
+asphalt (room for two cars to pass and one parked), a curb, a 1.3 m grass
+strip (the "devil strip") and a 1.55 m sidewalk with a seam every 1.6 m. The strip and sidewalk wrap around the
 corners. The grass strip's color follows the Season node, so it always
 matches the terrain. Change `ROAD`, `CURB`, `STRIP` at the top of the file
 to change the layout (then move the trees and mailboxes on the test street

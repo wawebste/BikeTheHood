@@ -7,13 +7,13 @@ extends RefCounted
 ##   * sits on the ground (the model is lifted so its lowest point is at 0),
 ##   * has a simple box collision (trees get a trunk-only box so you can
 ##     ride under the branches; flat things like lawn patches get none),
-##   * road tiles are stretched to fill whole 12 m road grid squares and get
+##   * road tiles are stretched to fill whole 16 m road grid squares and get
 ##     "footprint_cells" so they snap to the grid.
 ## Existing prop scenes are never touched.
 
 const Catalog := preload("catalog.gd")
 const ASSETS_DIR := "res://assets"
-const ROAD_CELL := 12.0
+const ROAD_CELL := 16.0
 const FLAT_HEIGHT := 0.3
 ## "Storybook big": houses, trees and cars are made this much bigger than
 ## real life, so the kid on the bike feels small in a big world.
