@@ -8,8 +8,8 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 2. In Godot's Project Manager, click **Import** and pick this folder's `project.godot`.
 3. The first time it opens, Godot imports all the models (takes a few seconds).
 4. Press **F5** (or the ▶ Play button). The start screen comes up; pick
-   **Ride!** to ride around the test street. **F6** on `test_street.tscn`
-   skips the start screen.
+   **Ride!** to ride around the neighborhood. **F6** on
+   `scenes/neighborhood.tscn` skips the start screen.
 
 ### Controls
 
@@ -40,7 +40,7 @@ in the **Camera** group on the BikePlayer node.
 
 ![Start screen](docs/images/title_menu.jpg)
 
-`scenes/title_screen.tscn` is the game's first scene. The real test street
+`scenes/title_screen.tscn` is the game's first scene. The real neighborhood
 plays behind the menu, with the player's bike parked in the road.
 
 * **Ride!** swoops the camera down behind the bike and hands you the controls.
@@ -72,7 +72,8 @@ uses this).
 | --- | --- |
 | `assets/` | The original `.glb` models exported from Blender. |
 | `props/` | One ready-to-use scene per model. **Build levels from these, not from `assets/`.** |
-| `scenes/` | Levels and the player. `test_street.tscn` is the sample neighborhood, `levels/` holds the ones you make. |
+| `scenes/` | Levels and the player. `neighborhood.tscn` is the default neighborhood (with its built streets in `neighborhood_streets.res`), `test_street.tscn` the older grid street, `levels/` holds the ones you make. |
+| `tools/` | `make_neighborhood.gd` builds the default neighborhood; `blender/` makes the models. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
 | `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
@@ -87,6 +88,46 @@ colors, light and shapes.
 Every level has a **Season** node. Click it and pick **Autumn** or
 **Summer** in the Inspector. The sky, sun, grass and tree leaves change to
 match, in the editor and in the game.
+
+## The neighborhood
+
+![The neighborhood from above](docs/images/neighborhood_overview.jpg)
+
+![Riding Maple Way](docs/images/neighborhood_ride.jpg)
+
+`scenes/neighborhood.tscn` is about 600 × 600 m, with woods all around the
+edge (you can't ride out of town). There's no road grid: the streets wind
+over the hills.
+
+* **Acorn Loop** goes all the way around, and **Maple Way** winds through
+  the middle from one end of the loop to the other.
+* Seven cul-de-sacs: **Hilltop Court** climbs the big hill in the
+  north-east, then Pine, Owl, Acorn, Birch and Fox Courts, and **School
+  Lane**, which ends at the school.
+* The **park** in the middle has the pond, the playground, the skate park
+  and BMX jumps. The **corner store** is at the west end of Maple Way, and
+  there's a **treehouse** in the woods behind Pine Court.
+* About 125 houses with street trees in the grass strip, lamps, mailboxes,
+  parked cars, stop signs, leaves along the curbs and leaf piles to ride
+  through, plus the neighbors, kids on bikes and scooters, pets and
+  squirrels.
+
+It was made by `tools/make_neighborhood.gd`
+(`godot --headless -s tools/make_neighborhood.gd`), which always makes the
+same neighborhood. **Running it again throws away changes you made to the
+level by hand**, so once you start changing it in the editor, keep it that
+way.
+
+Big levels stay smooth on the Steam Deck because:
+
+* The **DrawDistance** node stops drawing small things when they're far
+  away (mailboxes first, then cars and trees; houses stay in view longer).
+  It's gentler on High than on Low (F7).
+* The woods and the trees in the back yards are **TreeScatter** nodes:
+  hundreds of trees drawn in a few batches.
+* The streets are cut into 64 m pieces, so only the ones in view are drawn.
+* People and pets stop moving and aren't drawn when you're more than 55 m
+  away.
 
 ## Building a neighborhood
 
@@ -109,7 +150,7 @@ pictures: every road, house, tree, plant and prop you can use.
    scene) at any time to ride it.
 
 New levels are saved in `scenes/levels/`. You can also build in the
-existing `scenes/test_street.tscn`.
+existing `scenes/neighborhood.tscn` or `scenes/test_street.tscn`.
 
 ### The tools
 
@@ -119,6 +160,7 @@ existing `scenes/test_street.tscn`.
 | **Place** | Click in the 3D view to put down one piece. |
 | **Paint** | Hold the left mouse button and drag to put down lots of pieces. |
 | **Erase** | Point at a piece (it turns red) and click, or drag over many. |
+| **Street** | Click points on the ground to draw a curvy street (see Streets below). |
 | **Raise** | Drag over the ground to build hills. |
 | **Lower** | Drag over the ground to dig dips and valleys. |
 | **Smooth** | Drag over bumpy ground to smooth it out. |
@@ -163,7 +205,43 @@ Levels made before hills existed have flat ground. Click **Make this
 level's ground hilly** in the Builder panel to swap it for ground you can
 shape (Ctrl+Z puts the flat ground back).
 
-### Roads
+### Streets (curvy roads)
+
+Streets are drawn, not snapped to a grid. They can bend any way, go up and
+down hills, meet other streets and end in a cul-de-sac.
+
+1. Pick **Street** in the Builder panel. A yellow circle shows how wide the
+   street is (16 m, like the road tiles).
+2. Click on the ground where the street starts, then click along where it
+   should go. Each click adds a point; the street bends smoothly through
+   them. **Backspace** takes back the last point.
+3. **Double-click** (or press **Enter**) to finish.
+
+* **Start or finish on another street** (click on it) and the two join up
+  into a crossing with rounded curb corners.
+* A street that ends anywhere else becomes a **cul-de-sac** (a round
+  turnaround with a little grass island), unless you untick **End new
+  streets in a cul-de-sac**.
+* To change a street later, click it in the Scene panel (they're under
+  **Streets**) and drag its points in the 3D view, like any Path3D. In the
+  Inspector you can make either end a cul-de-sac (**Start End** / **Finish
+  End**), change the cul-de-sac's size or island, how steep it may get
+  (**Max Grade**), or turn off **Follow Ground** to set each point's height
+  yourself.
+* Streets follow the hills by themselves, smoothed so they're never too
+  steep (10% at most), and the ground is cut and filled to fit them. Shape
+  the hills with Raise and Lower and the streets follow.
+* The streets rebuild by themselves a moment after you change one. On a
+  big level that takes a few seconds; to stop it, select **Streets** and
+  untick **Auto Rebuild**, then click **Rebuild streets** in the Builder
+  panel when you're done.
+* The built streets are saved next to the level as `<level>_streets.res`.
+  Keep that file with the level.
+
+The bike rides on the streets themselves: curbs are low bumps you can roll
+up, not walls.
+
+### Road tiles (the old grid roads)
 
 * Roads always snap to the 16 m road grid, so they line up.
 * **Paint** with `road_straight` to draw a road: drag along where it should

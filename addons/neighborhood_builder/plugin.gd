@@ -13,10 +13,14 @@ const Placement := preload("placement.gd")
 const PropMaker := preload("prop_maker.gd")
 const ROAD_GRID_SCRIPT := "res://scripts/road_grid.gd"
 const TERRAIN_SCRIPT := "res://scripts/terrain.gd"
+const STREET_SCRIPT := "res://scripts/streets/street.gd"
+const STREET_NETWORK_SCRIPT := "res://scripts/streets/street_network.gd"
+## A street that starts or ends this close (m) to another one joins it.
+const JOIN_DISTANCE := 9.0
 const TEMPLATE_SCENE := "res://scenes/neighborhood_template.tscn"
 const LEVELS_DIR := "res://scenes/levels"
 
-enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN }
+enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN, STREET }
 const HILL_TOOLS := {
 	Mode.RAISE: "raise",
 	Mode.LOWER: "lower",
@@ -45,6 +49,9 @@ var _changed_area := Rect2()
 var _has_changed_area := false
 var _flatten_target := 0.0
 var _rng := RandomNumberGenerator.new()
+## The street being drawn with the Street tool, and its points.
+var _drawing: Path3D
+var _draw_points: Array[Vector3] = []
 
 
 func _enter_tree() -> void:
@@ -56,6 +63,7 @@ func _enter_tree() -> void:
 	dock.new_level_requested.connect(_make_level)
 	dock.make_props_requested.connect(_make_props)
 	dock.add_terrain_requested.connect(_add_terrain)
+	dock.rebuild_streets_requested.connect(_rebuild_streets)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(func(_root): _clear_helpers())
@@ -75,6 +83,8 @@ func _exit_tree() -> void:
 func _on_mode_changed(new_mode: int) -> void:
 	if _stroking:
 		_finish_stroke()
+	if _drawing:
+		_finish_street()
 	mode = new_mode
 	_clear_helpers()
 	if HILL_TOOLS.has(mode) and _scene_root() and Placement.find_terrain(_scene_root()) == null:
@@ -105,6 +115,9 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 		if _stroking:
 			_stroke_step()
 		return EditorPlugin.AFTER_GUI_INPUT_PASS
+
+	if mode == Mode.STREET:
+		return _street_input(camera, event)
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
@@ -225,6 +238,9 @@ func _finish_stroke() -> void:
 	var hills_changed: bool = terrain != null and heights_after != _heights_before
 	if terrain:
 		terrain.rebuild(true)
+	var streets := _street_network(root, false) if root else null
+	if hills_changed and streets:
+		streets.queue_rebuild()  # streets follow the new hills
 	if _added.is_empty() and _removed.is_empty() and moved.is_empty() and not hills_changed:
 		return
 
@@ -261,6 +277,8 @@ func _finish_stroke() -> void:
 		ur.add_undo_reference(r[1])
 	if hills_changed:
 		ur.add_undo_method(terrain, "set_heights", _heights_before)
+		if streets:
+			ur.add_undo_method(streets, "queue_rebuild")
 	ur.commit_action(false)  # already done above, just record it
 	dock.set_status(what + ". Ctrl+Z to undo.")
 	_added.clear()
@@ -451,8 +469,12 @@ func _update_helpers() -> void:
 		return
 	if mode != Mode.ERASE:
 		_free_erase_box()
-	if not HILL_TOOLS.has(mode):
+	if not HILL_TOOLS.has(mode) and mode != Mode.STREET:
 		_free_ring()
+	if mode == Mode.STREET:
+		_free_ghost()
+		_update_ring(root, StreetNetwork.WALK)
+		return
 	if mode == Mode.ERASE:
 		_free_ghost()
 		_update_erase_box(root)
@@ -482,7 +504,7 @@ func _update_helpers() -> void:
 
 
 ## A circle on the ground showing the hill brush.
-func _update_ring(root: Node3D) -> void:
+func _update_ring(root: Node3D, radius: float = -1.0) -> void:
 	var terrain := Placement.find_terrain(root)
 	if _hover == null or terrain == null:
 		if _ring:
@@ -501,7 +523,7 @@ func _update_ring(root: Node3D) -> void:
 		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(_ring, false, Node.INTERNAL_MODE_BACK)
 	_ring.global_transform = Transform3D.IDENTITY
-	var r := dock.brush_size()
+	var r := dock.brush_size() if radius <= 0.0 else radius
 	var width := clampf(r * 0.04, 0.15, 0.6)
 	var center: Vector3 = _hover
 	var im := _ring.mesh as ImmediateMesh
@@ -513,7 +535,7 @@ func _update_ring(root: Node3D) -> void:
 		var d := Vector3(cos(a), 0.0, sin(a))
 		for rr in [r, r - width]:
 			var p: Vector3 = center + d * rr
-			p.y = terrain.height_at(p) + 0.15
+			p.y = maxf(terrain.height_at(p), center.y) + 0.15
 			im.surface_add_vertex(p)
 	im.surface_end()
 	_ring.visible = true
@@ -668,3 +690,171 @@ func _make_props() -> void:
 		fs.update_file(Catalog.PROPS_DIR.path_join(n + ".tscn"))
 	dock.refresh_catalog()
 	dock.set_status("Added %d new piece%s: %s" % [made.size(), "" if made.size() == 1 else "s", ", ".join(made)])
+
+
+# --- Streets ------------------------------------------------------------------
+
+func _street_input(camera: Camera3D, event: InputEvent) -> int:
+	if event is InputEventMouseMotion:
+		_update_hover(camera, event.position)
+		return EditorPlugin.AFTER_GUI_INPUT_PASS
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_update_hover(camera, event.position)
+		if _hover == null:
+			return EditorPlugin.AFTER_GUI_INPUT_STOP
+		if event.double_click:
+			_finish_street()
+		else:
+			_add_street_point(_hover)
+		return EditorPlugin.AFTER_GUI_INPUT_STOP
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		return EditorPlugin.AFTER_GUI_INPUT_STOP
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ENTER, KEY_KP_ENTER:
+				_finish_street()
+				return EditorPlugin.AFTER_GUI_INPUT_STOP
+			KEY_BACKSPACE:
+				if _drawing and _draw_points.size() > 0:
+					_draw_points.pop_back()
+					_update_drawing_curve()
+				return EditorPlugin.AFTER_GUI_INPUT_STOP
+			KEY_ESCAPE:
+				if _drawing:
+					_finish_street()
+				else:
+					dock.set_mode(Mode.OFF)
+				return EditorPlugin.AFTER_GUI_INPUT_STOP
+	return EditorPlugin.AFTER_GUI_INPUT_PASS
+
+
+## The level's StreetNetwork, made (after the Terrain) if there isn't one.
+func _street_network(root: Node3D, create: bool) -> Node3D:
+	for c in root.get_children():
+		if c is StreetNetwork:
+			return c
+	if not create:
+		return null
+	var net := Node3D.new()
+	net.set_script(load(STREET_NETWORK_SCRIPT))
+	net.name = "Streets"
+	root.add_child(net, true)
+	var terrain := Placement.find_terrain(root)
+	if terrain:
+		root.move_child(net, terrain.get_index() + 1)
+	net.owner = root
+	return net
+
+
+## Snaps a point onto the nearest street's middle when it's close, so the
+## new street joins it. Returns the point (moved or not).
+func _join_point(net: Node3D, p: Vector3) -> Vector3:
+	if net == null:
+		return p
+	var best := JOIN_DISTANCE
+	var out := p
+	for st in net.get_children():
+		if not st is Street or st == _drawing or st.curve == null or st.curve.point_count < 2:
+			continue
+		var local: Vector3 = st.global_transform.affine_inverse() * p
+		var on: Vector3 = st.global_transform * st.curve.get_closest_point(local)
+		var d := Vector2(on.x - p.x, on.z - p.z).length()
+		if d < best:
+			best = d
+			out = on
+	return out
+
+
+func _add_street_point(point: Vector3) -> void:
+	var root := _scene_root()
+	if root == null:
+		return
+	if _drawing == null:
+		var net := _street_network(root, true)
+		var st := Path3D.new()
+		st.set_script(load(STREET_SCRIPT))
+		st.name = "Street"
+		st.curve = Curve3D.new()
+		# Don't rebuild while the street is being drawn.
+		net.set("auto_rebuild", false)
+		net.add_child(st, true)
+		st.owner = root
+		_drawing = st
+		_draw_points.clear()
+		point = _join_point(net, point)
+	_draw_points.append(point)
+	_update_drawing_curve()
+	dock.set_status("Street: %d point%s. Keep clicking, double-click or Enter to finish, Backspace to take one back." % [_draw_points.size(), "" if _draw_points.size() == 1 else "s"])
+
+
+## Smooth bends through the clicked points.
+func _update_drawing_curve() -> void:
+	if _drawing == null:
+		return
+	var c := Curve3D.new()
+	c.bake_interval = 1.0
+	var n := _draw_points.size()
+	for i in n:
+		var t := Vector3.ZERO
+		if n >= 2:
+			if i == 0:
+				t = _draw_points[1] - _draw_points[0]
+			elif i == n - 1:
+				t = _draw_points[i] - _draw_points[i - 1]
+			else:
+				t = (_draw_points[i + 1] - _draw_points[i - 1]) * 0.5
+		t.y = 0.0
+		c.add_point(_drawing.global_transform.affine_inverse() * _draw_points[i], -t / 3.0, t / 3.0)
+	_drawing.curve = c
+
+
+func _finish_street() -> void:
+	var st := _drawing
+	_drawing = null
+	if st == null or not is_instance_valid(st):
+		return
+	var net := st.get_parent()
+	var root := _scene_root()
+	# Two clicks on the same spot (a double-click) add the last point twice.
+	while _draw_points.size() >= 2 and _draw_points[-1].distance_to(_draw_points[-2]) < 1.0:
+		_draw_points.pop_back()
+	if _draw_points.size() < 2:
+		net.remove_child(st)
+		st.queue_free()
+		net.set("auto_rebuild", true)
+		dock.set_status("A street needs at least two points.")
+		return
+	# Ending on another street joins it; otherwise it can end in a cul-de-sac.
+	var last := _draw_points[-1]
+	var joined := _join_point(net, last)
+	if joined != last:
+		_draw_points[-1] = joined
+	_update_drawing_curve()
+	if joined == last and dock.end_in_culdesac():
+		st.set("finish_end", 1)
+	net.remove_child(st)
+	net.set("auto_rebuild", true)
+	var ur := get_undo_redo()
+	ur.create_action("Draw street", UndoRedo.MERGE_DISABLE, root)
+	ur.add_do_method(net, "add_child", st, true)
+	ur.add_do_method(st, "set_owner", root)
+	ur.add_do_method(net, "rebuild")
+	ur.add_do_reference(st)
+	ur.add_undo_method(net, "remove_child", st)
+	ur.add_undo_method(net, "rebuild")
+	ur.commit_action()
+	_draw_points.clear()
+	var sel := EditorInterface.get_selection()
+	sel.clear()
+	sel.add_node(st)
+	dock.set_status("Street drawn. Drag its points to bend it; pick it to make an end a cul-de-sac in the Inspector.")
+
+
+func _rebuild_streets() -> void:
+	var root := _scene_root()
+	var net := _street_network(root, false) if root else null
+	if net == null:
+		dock.set_status("This level has no streets yet. Pick Street and click on the ground to draw one.")
+		return
+	net.rebuild()
+	dock.set_status("Streets rebuilt.")

@@ -146,11 +146,15 @@ func _apply_all() -> void:
 		return
 	for mi in _scope().find_children("*", "MeshInstance3D", true, false):
 		_apply(mi)
+	for mmi in _scope().find_children("*", "MultiMeshInstance3D", true, false):
+		_apply_multi(mmi)
 
 
 func _on_node_added(node: Node) -> void:
 	if node is MeshInstance3D and _scope().is_ancestor_of(node):
 		_apply.call_deferred(node)
+	elif node is MultiMeshInstance3D and _scope().is_ancestor_of(node):
+		_apply_multi.call_deferred(node)
 
 
 func _apply(mi: MeshInstance3D) -> void:
@@ -171,6 +175,24 @@ func _apply(mi: MeshInstance3D) -> void:
 				override = _recolored(base, table.get(mat_name, base.albedo_color), sways).get_rid()
 		# Set straight on the renderer, so nothing gets saved into the scenes.
 		RenderingServer.instance_set_surface_override_material(mi.get_instance(), s, override)
+
+
+## Batches of trees (TreeScatter): one material each, recolored the same way.
+func _apply_multi(mmi: MultiMeshInstance3D) -> void:
+	if not is_instance_valid(mmi) or mmi.multimesh == null or mmi.multimesh.mesh == null:
+		return
+	var mesh := mmi.multimesh.mesh
+	if mesh.get_surface_count() != 1:
+		return
+	var base := mesh.surface_get_material(0)
+	var override: Material = null
+	if base is BaseMaterial3D:
+		var table: Dictionary = AUTUMN if season == Kind.AUTUMN else SUMMER
+		var mat_name := base.resource_name
+		var sways := wind and mat_name in LEAVES
+		if table.has(mat_name) or sways:
+			override = _recolored(base, table.get(mat_name, base.albedo_color), sways)
+	mmi.material_override = override
 
 
 func _recolored(base: BaseMaterial3D, color: Color, sways := false) -> Material:

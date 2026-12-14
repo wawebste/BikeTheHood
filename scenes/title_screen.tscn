@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/title_screen.gd" id="1_title"]
-[ext_resource type="PackedScene" path="res://scenes/test_street.tscn" id="2_street"]
+[ext_resource type="PackedScene" path="res://scenes/neighborhood.tscn" id="2_street"]
 
 [node name="TitleScreen" type="Node3D"]
 script = ExtResource("1_title")

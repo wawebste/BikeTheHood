@@ -10,8 +10,9 @@ signal rotate_pressed(direction: int)
 signal new_level_requested(level_name: String)
 signal make_props_requested
 signal add_terrain_requested
+signal rebuild_streets_requested
 
-enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN }
+enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN, STREET }
 
 const MODE_INFO := [
 	["Select", "Normal Godot editing. The builder does nothing."],
@@ -22,6 +23,7 @@ const MODE_INFO := [
 	["Lower", "Drag over the ground to dig dips and valleys."],
 	["Smooth", "Drag over bumpy ground to smooth it out."],
 	["Flatten", "Drag to make the ground level with where you started."],
+	["Street", "Click points on the ground to draw a curvy street. Double-click or press Enter to finish, Backspace takes back a point. Start or end on another street to join them."],
 ]
 const FIRST_HILL_MODE := 4
 const SNAP_STEPS := [0.0, 0.5, 1.0, 2.0, 4.0]
@@ -42,6 +44,7 @@ var _mix: CheckBox
 var _random_pick: CheckBox
 var _brush: SpinBox
 var _strength: SpinBox
+var _culdesac: CheckBox
 var _status: Label
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
@@ -89,7 +92,7 @@ func _build_ui() -> void:
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_mode_button.bind(i))
-		(hill_tools if i >= FIRST_HILL_MODE else tools).add_child(b)
+		(hill_tools if i >= FIRST_HILL_MODE and i != Mode.STREET else tools).add_child(b)
 		_mode_buttons.append(b)
 	_mode_buttons[0].button_pressed = true
 	_box.add_child(tools)
@@ -219,6 +222,23 @@ func _build_ui() -> void:
 
 	_box.add_child(HSeparator.new())
 
+	var streets_label := Label.new()
+	streets_label.text = "Streets"
+	streets_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_box.add_child(streets_label)
+	_culdesac = CheckBox.new()
+	_culdesac.text = "End new streets in a cul-de-sac"
+	_culdesac.tooltip_text = "A street you draw ends in a round turnaround, unless you finish it on another street."
+	_culdesac.button_pressed = true
+	_box.add_child(_culdesac)
+	var rebuild_btn := Button.new()
+	rebuild_btn.text = "Rebuild streets"
+	rebuild_btn.tooltip_text = "Builds the streets again (they rebuild by themselves a moment after you change one, unless Auto Rebuild is off on the Streets node)."
+	rebuild_btn.pressed.connect(func(): rebuild_streets_requested.emit())
+	_box.add_child(rebuild_btn)
+
+	_box.add_child(HSeparator.new())
+
 	var new_btn := Button.new()
 	new_btn.text = "New neighborhood..."
 	new_btn.tooltip_text = "Makes a new level with grass, sky, sun and the bike, ready to build in."
@@ -293,6 +313,10 @@ func set_mode(mode: int) -> void:
 
 func snap_step() -> float:
 	return SNAP_STEPS[_snap.selected]
+
+
+func end_in_culdesac() -> bool:
+	return _culdesac.button_pressed
 
 
 func paint_spacing() -> float:
