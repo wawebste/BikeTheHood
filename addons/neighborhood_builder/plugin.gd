@@ -48,6 +48,8 @@ var _heights_before := PackedFloat32Array()
 var _changed_area := Rect2()
 var _has_changed_area := false
 var _flatten_target := 0.0
+## This stroke only placed houses (their yards were graded already).
+var _yards_only := false
 var _rng := RandomNumberGenerator.new()
 ## The street being drawn with the Street tool, and its points.
 var _drawing: Path3D
@@ -162,6 +164,7 @@ func _start_stroke() -> void:
 		dock.set_status("This level has flat ground. Click \"Make this level's ground hilly\" first.")
 		return
 	_stroking = true
+	_yards_only = false
 	_added.clear()
 	_removed.clear()
 	_last_stamp = null
@@ -239,7 +242,7 @@ func _finish_stroke() -> void:
 	if terrain:
 		terrain.rebuild(true)
 	var streets := _street_network(root, false) if root else null
-	if hills_changed and streets:
+	if hills_changed and streets and not _yards_only:
 		streets.queue_rebuild()  # streets follow the new hills
 	if _added.is_empty() and _removed.is_empty() and moved.is_empty() and not hills_changed:
 		return
@@ -283,6 +286,16 @@ func _finish_stroke() -> void:
 	dock.set_status(what + ". Ctrl+Z to undo.")
 	_added.clear()
 	_removed.clear()
+	_yards_only = false
+
+
+## True if a building's yard is graded to fit the streets (levels with
+## drawn streets), not just flattened.
+func _yards_by_streets(root: Node3D, node: Node) -> bool:
+	if not HouseLots.is_building(node):
+		return false
+	var net := _street_network(root, false)
+	return net != null and not net.get_children().filter(func(c): return c is Street).is_empty()
 
 
 ## After the hills change, put every piece in the changed area back on the
@@ -306,6 +319,8 @@ func _settle_pieces(root: Node3D, terrain: Node3D) -> Array:
 			var p := node.global_position
 			if not area.has_point(Vector2(p.x, p.z)):
 				continue
+			if category != "Roads" and _yards_by_streets(root, node):
+				continue  # the streets grade its yard when they rebuild
 			var before := node.transform
 			var after := Placement.settled_transform(node, category, terrain, grid)
 			if not after.is_equal_approx(before):
@@ -351,6 +366,11 @@ func _stamp(e: Dictionary, point: Vector3, painting: bool) -> void:
 		if e.category == "Roads":
 			Placement.flatten_under_road(terrain, parent, node)
 			_mark_changed(world.origin, Placement.cell_size(parent))
+		elif _yards_by_streets(root, node):
+			# A yard that slopes down (or up) to the sidewalk, like the
+			# houses the neighborhood maker puts in.
+			_street_network(root, false).grade_yards_near(world.origin, 40.0)
+			_yards_only = true
 		elif e.category == "Houses" or e.category == "Places":
 			Placement.flatten_under(terrain, _group_node(root, "Roads", false), node)
 			_mark_changed(world.origin, Catalog.compute_aabb(node).size.length() * 0.5 + Placement.BLEND)

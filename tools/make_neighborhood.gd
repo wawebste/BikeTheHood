@@ -385,7 +385,7 @@ func _box_for(prop: String, xf: Transform3D, extra := 1.0) -> Array:
 
 ## Puts a building facing the nearest street, its front `gap` meters past
 ## the sidewalk, near `near`. Returns the node, or null if it didn't fit.
-func _place_facing_road(prop: String, group: String, near: Vector2, gap: float, flatten := true, check := true) -> Node3D:
+func _place_facing_road(prop: String, group: String, near: Vector2, gap: float, check := true) -> Node3D:
 	var p := Vector3(near.x, 0.0, near.y)
 	var away := _away_from_road(p)
 	var front: float = _footprint(prop)[2]
@@ -409,18 +409,9 @@ func _place_facing_road(prop: String, group: String, near: Vector2, gap: float, 
 	xf.origin.y = _road_h(front_pt - away * 1.0) + RAISE
 	taken.append(box)
 	var n := _add(prop, group, xf)
-	if flatten:
-		_flatten_yard(box, xf.origin.y)
+	# Its yard is graded (and its height set) by HouseLots when the streets
+	# are cut in again, after all the houses are placed.
 	return n
-
-
-func _flatten_yard(box: Array, y: float) -> void:
-	var c: Vector2 = box[0]
-	var keep := []
-	for t in taken:
-		if t != box and t[0].distance_to(c) < 60.0:
-			keep.append([Vector3(t[0].x, 0, t[0].y), t[1], t[2]])
-	terrain.flatten_area(Vector3(c.x, y, c.y), box[1], box[2], 5.0, Vector3.UP, 0.0, keep)
 
 
 # --- Places -----------------------------------------------------------------------
@@ -472,14 +463,14 @@ func _places() -> void:
 	_add("bmx_dirt_jumps", "Places", Transform3D(Basis(Vector3.UP, -0.35), bmx))
 	_add("bmx_dirt_jumps", "Places", Transform3D(Basis(Vector3.UP, -0.35 + PI), _on_ground(132, -38)))
 	# The corner store, by the west end of Maple Way.
-	var store := _place_facing_road("corner_store", "Places", Vector2(-206, 2), 5.0, true, false)
+	var store := _place_facing_road("corner_store", "Places", Vector2(-206, 2), 5.0, false)
 	if store:
 		store.name = "CornerStore"
 		var front := store.global_position + store.global_basis.z * 7.5
 		_add("lemonade_stand", "Places", Transform3D(store.global_basis, front + store.global_basis.x * 3.0 + Vector3.UP * 0.0))
 		_add("bench", "Places", Transform3D(store.global_basis, front - store.global_basis.x * 2.5))
 	# The school, at the end of School Lane.
-	var school := _place_facing_road("school", "Places", Vector2(214, 160), 6.0, true, false)
+	var school := _place_facing_road("school", "Places", Vector2(214, 160), 6.0, false)
 	if school:
 		school.name = "School"
 		var front := school.global_position + school.global_basis.z * 13.0
@@ -494,7 +485,7 @@ func _places() -> void:
 # --- Houses -----------------------------------------------------------------------
 
 const HOUSES := [
-	["house_craftsman_blue", 3, 0.9], ["house_craftsman_sage", 3, 0.9],
+	["house_craftsman_blue", 3, 1.8], ["house_craftsman_sage", 3, 1.8],
 	["house_2story_garage_left", 2, 4.5], ["house_2story_garage_right", 2, 4.5],
 	["house_3story_garage_right", 1, 4.5], ["house_ranch", 2, 4.5],
 	["house_suburban", 1, 5.0],
@@ -555,6 +546,8 @@ func _houses() -> void:
 func _settle_everything() -> void:
 	for g in ["Places"]:
 		for n in groups[g].get_children():
+			if HouseLots.is_building(n):
+				continue  # already on its own graded pad
 			var p: Vector3 = n.global_position
 			p.y = _ground(p)
 			n.global_position = p

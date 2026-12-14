@@ -25,8 +25,29 @@ static func find_terrain(root: Node) -> Node3D:
 	return null
 
 
+## The ground's height at a point: the hills, or the top of the grass strip
+## or sidewalk where a street is (the hills sit under those).
 static func ground_y(terrain: Node3D, world: Vector3) -> float:
-	return terrain.height_at(world) if terrain else 0.0
+	if terrain == null:
+		return 0.0
+	var y: float = terrain.height_at(world)
+	var net := street_network(terrain)
+	if net:
+		net.ensure_field()
+		if net.distance_at(world) <= StreetNetwork.WALK:
+			y = maxf(y, net.surface_height_at(world))
+	return y
+
+
+## The StreetNetwork next to the Terrain, or null.
+static func street_network(terrain: Node3D) -> StreetNetwork:
+	var p := terrain.get_parent() if terrain else null
+	if p == null:
+		return null
+	for c in p.get_children():
+		if c is StreetNetwork:
+			return c
+	return null
 
 
 static func cell_size(grid: Node3D) -> float:

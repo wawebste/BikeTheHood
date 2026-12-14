@@ -39,6 +39,12 @@ const ISLAND_RADIUS := 4.0
 const SINK := 0.3
 ## Past the sidewalk, the ground blends back into the hills over this far.
 const BLEND := 7.0
+## The ground under the grass strip and sidewalk sits this far below them,
+## so a yard can rise right behind the sidewalk without poking through it.
+const UNDER := 1.0
+## The sidewalk's outside edge reaches this far down (below the road), to
+## hide the ground under it.
+const EDGE_DEPTH := 1.1
 ## The streets are cut into square pieces this big, so the game only draws
 ## the ones in view.
 const CHUNK := 64.0
@@ -79,7 +85,8 @@ var _E := PackedFloat32Array()
 var lines: Array = []
 ## How far from the streets the distance map reaches (scripts that build
 ## levels make it bigger, to ask about spots farther from the road).
-var field_reach := WALK + BLEND + 1.0
+## (HouseLots needs it to reach a little past the front yards.)
+var field_reach := WALK + BLEND + 7.0
 
 
 func _ready() -> void:
@@ -171,6 +178,13 @@ func rebuild() -> void:
 		var now: PackedFloat32Array = terrain.heights
 		if bake != null and bake.ground_matches(now):
 			natural = bake.natural_heights
+		elif bake != null and now.size() == bake.carved_heights.size() and now.size() == bake.natural_heights.size():
+			# Only the ground that changed since the last build is new:
+			# everywhere else, start again from the hills before the streets.
+			natural = now.duplicate()
+			for i in natural.size():
+				if absf(now[i] - bake.carved_heights[i]) <= 0.003:
+					natural[i] = bake.natural_heights[i]
 		else:
 			natural = now.duplicate()
 	lines.clear()
@@ -184,11 +198,11 @@ func rebuild() -> void:
 	b.key = shape_key()
 	_build_meshes(b)
 	if terrain:
-		var carved := _carve(terrain, natural)
-		terrain.heights = carved
+		terrain.heights = _carve(terrain, natural)
+		HouseLots.grade(_level(), terrain, self)
 		terrain.rebuild(true)
 		b.natural_heights = natural
-		b.carved_heights = carved
+		b.carved_heights = terrain.heights.duplicate()
 	bake = b
 	_save_bake()
 	_show_bake()
@@ -242,11 +256,59 @@ func carve_again() -> void:
 			var wz := origin.z + g.y + (i / w) * terrain.cell_size
 			if _sample_field(wx, wz).x < WALK + BLEND:
 				natural[i] = old[i]
-	var carved := _carve(terrain, natural)
-	terrain.heights = carved
+	terrain.heights = _carve(terrain, natural)
+	HouseLots.grade(_level(), terrain, self)
 	terrain.rebuild(true)
 	bake.natural_heights = natural
-	bake.carved_heights = carved
+	bake.carved_heights = terrain.heights.duplicate()
+
+
+## Grades the yards of the houses near a point (after one was placed or
+## moved) and remembers the new ground, so the next street build keeps it.
+func grade_yards_near(world: Vector3, radius: float) -> void:
+	var terrain := _find_terrain()
+	if terrain == null:
+		return
+	ensure_field()
+	HouseLots.grade(_level(), terrain, self, world, radius)
+	if bake != null and bake.carved_heights.size() == terrain.heights.size():
+		# The yards aren't hill changes: keep the hills "before the streets"
+		# the same, so the streets don't move.
+		var now: PackedFloat32Array = terrain.heights
+		var nat := bake.natural_heights
+		for i in now.size():
+			if absf(now[i] - bake.carved_heights[i]) > 0.003 and i < nat.size():
+				nat[i] = now[i]
+		bake.natural_heights = nat
+		bake.carved_heights = now.duplicate()
+
+
+## Makes the "how far from the road" map if it isn't made yet (the game and
+## the editor load the built streets without it).
+func ensure_field() -> void:
+	if _nx != 0 or _streets().is_empty():
+		return
+	var terrain := _find_terrain()
+	var natural := PackedFloat32Array()
+	if terrain:
+		natural = terrain.heights
+		if bake != null and bake.natural_heights.size() == natural.size():
+			natural = bake.natural_heights
+	lines.clear()
+	for st in _streets():
+		var line := _profile(st, terrain, natural)
+		if not line.is_empty():
+			lines.append(line)
+	_join_heights()
+	_build_field()
+
+
+## The level this network is in.
+func _level() -> Node:
+	var t := _find_terrain()
+	if t and t.get_parent():
+		return t.get_parent()
+	return get_parent()
 
 
 # --- Street heights -------------------------------------------------------------
@@ -665,7 +727,7 @@ func _tri(ch: _Chunk, a: PackedFloat32Array, b: PackedFloat32Array, c: PackedFlo
 				_emit_poly(ch, p, region, n)
 	# Upright faces: the curb, the sidewalk's outer edge, the island's curb.
 	_edge(ch, a, b, c, 2, ROAD, 0.0, RAISE, -1.0, true)
-	_edge(ch, a, b, c, 2, WALK, RAISE, -SINK - 0.15, 1.0, false)
+	_edge(ch, a, b, c, 2, WALK, RAISE, -EDGE_DEPTH, 1.0, false)
 	_edge(ch, a, b, c, 3, 0.0, 0.0, RAISE, -1.0, true)
 
 
@@ -935,7 +997,70 @@ func _carve(terrain: Terrain, natural: PackedFloat32Array) -> PackedFloat32Array
 			var h: float
 			if f.x <= CURB + 0.45 and f.z <= 0.0:
 				h = f.y - SINK
+			elif f.x <= WALK and f.z <= 0.0:
+				h = f.y + RAISE - UNDER
 			else:
 				h = lerpf(f.y + RAISE - 0.06, nat, smoothstep(WALK, WALK + BLEND, f.x))
 			out[i] = h - origin.y
+	fit_to_sidewalks(terrain, out)
 	return out
+
+
+## Keeps the ground just past the sidewalk from poking up through it, or
+## dropping below its edge. The ground is a 2 m grid, so one of its
+## triangles can reach from under the sidewalk out into the yard: this
+## lowers (or raises) the yard's corner of it until the triangle crosses the
+## sidewalk's edge where the edge can hide it.
+func fit_to_sidewalks(terrain: Terrain, heights: PackedFloat32Array) -> void:
+	if _nx == 0:
+		return
+	var origin := terrain.global_position if terrain.is_inside_tree() else terrain.position
+	var g := terrain.grid_origin()
+	var cs: float = terrain.cell_size
+	var w: int = terrain.cells.x + 1
+	var dd: int = terrain.cells.y + 1
+	var reach := WALK + cs * 1.5
+	# Neighbors along the ground's triangle edges (same diagonal as Terrain).
+	var nbrs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]
+	var fields := {}
+	for z in dd:
+		var wz := origin.z + g.y + z * cs
+		if wz < _oz or wz > _oz + (_nz - 1) * RES:
+			continue
+		for x in w:
+			var wx := origin.x + g.x + x * cs
+			var f := _sample_field(wx, wz)
+			if f.x <= WALK or f.x > reach:
+				continue
+			var i := z * w + x
+			var hb := heights[i] + origin.y
+			var top := 1.0e9
+			var bottom := -1.0e9
+			for nb: Vector2i in nbrs:
+				var nx: int = x + nb.x
+				var nz: int = z + nb.y
+				if nx < 0 or nz < 0 or nx >= w or nz >= dd:
+					continue
+				var j := nz * w + nx
+				var fa: Vector3
+				if fields.has(j):
+					fa = fields[j]
+				else:
+					fa = _sample_field(origin.x + g.x + nx * cs, origin.z + g.y + nz * cs)
+					fields[j] = fa
+				if fa.x > WALK or fa.z > 0.0:
+					continue
+				var ha := heights[j] + origin.y
+				var t := (WALK - fa.x) / maxf(f.x - fa.x, 0.001)
+				if t <= 0.001:
+					continue
+				var road := lerpf(fa.y, f.y, t)
+				# Where this edge crosses the sidewalk's edge, stay between
+				# the top of the sidewalk and the bottom of its edge.
+				top = minf(top, ha + (road + RAISE - 0.03 - ha) / t)
+				bottom = maxf(bottom, ha + (road - EDGE_DEPTH + 0.05 - ha) / t)
+			if top < 1.0e8:
+				hb = minf(hb, top)
+			if bottom > -1.0e8:
+				hb = maxf(hb, bottom)
+			heights[i] = hb - origin.y

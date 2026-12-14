@@ -118,6 +118,15 @@ same neighborhood. **Running it again throws away changes you made to the
 level by hand**, so once you start changing it in the editor, keep it that
 way.
 
+Houses sit on the hills the way real ones do: each house (and the store
+and school) gets a flat pad at its floor height, its front yard slopes
+evenly from the sidewalk up or down to the porch, and the side and back
+yards bank back into the hills. This happens by itself whenever the streets
+are rebuilt, and when you place a house with the Builder in a level that has
+streets (it doesn't matter which way the house faces). If you move a house
+some other way, like dragging it in the editor, click **Rebuild streets**
+in the Builder panel to fit its yard again.
+
 Big levels stay smooth on the Steam Deck because:
 
 * The **DrawDistance** node stops drawing small things when they're far
