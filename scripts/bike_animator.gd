@@ -1,8 +1,9 @@
 class_name BikeAnimator
 extends Node
 ## Procedural animation for the kid BMX: spinning wheels, steering handlebars,
-## leaning into turns, a nose-up tilt on hops, and a rider who pedals, keeps
-## their hands on the grips, leans into turns and squashes on landing.
+## leaning into turns, tilting with hills, a nose-up tilt on hops, wheelies,
+## and a rider who pedals, keeps their hands on the grips, leans into turns,
+## stands up on level pedals when coasting and squashes on landing.
 ##
 ## It needs no skeleton or animation clips. When the game starts it finds the
 ## bike parts in the model by name and wraps each one in a pivot node placed
@@ -44,6 +45,19 @@ extends Node
 @export var rider_extra_lean_degrees: float = 8.0
 @export var rider_tuck_degrees: float = 10.0
 @export var landing_squash: float = 0.09
+## How far the kid stands up off the seat when coasting (meters).
+@export var coast_stand_height: float = 0.07
+## How much the whole bike squashes on a hard landing (0 = none).
+@export_range(0.0, 1.0) var bike_squash: float = 0.6
+
+@export_group("Tricks")
+## How high the front wheel comes up in a wheelie.
+@export var wheelie_degrees: float = 26.0
+## How far the kid leans back in a wheelie.
+@export var wheelie_lean_back_degrees: float = 14.0
+## Half the distance between the wheel axles. A wheelie turns the bike around
+## the back tire, this far behind the bike's middle.
+@export var half_wheelbase: float = 0.885
 
 ## Bike frame parts are the surfaces whose material name starts with this.
 @export var frame_material_prefix: String = "BMX_"
@@ -74,6 +88,10 @@ var _squash: float = 0.0
 var _squash_speed: float = 0.0
 var _was_on_floor: bool = true
 var _fall_speed: float = 0.0
+var _slope_pitch: float = 0.0
+var _wheelie_pitch: float = 0.0
+var _stand: float = 0.0
+var _landing_dust: CPUParticles3D
 
 var _skid_yaw: float = 0.0
 var _skid_side: float = 1.0
@@ -121,6 +139,9 @@ func _ready() -> void:
 		_hip_rest = _rider_rest_rel * _rider.body_pivot()
 		_stars = _make_stars()
 	_dust = _make_dust()
+	_landing_dust = _make_landing_dust()
+	bike.landed.connect(_on_landed)
+	bike.hopped.connect(_on_hopped)
 
 
 ## Repaints the bike frame and the helmet, and turns the mohawk on or off.
@@ -174,18 +195,32 @@ func _process(delta: float) -> void:
 	var target_lean: float = bike.steer_input * deg_to_rad(max_lean_degrees) * grip * (0.4 + 0.6 * speed_frac)
 	_lean = lerpf(_lean, target_lean, blend)
 
-	# Nose up while rising from a hop, level out on the way down.
+	# Tilt with the hill under the wheels. In the air, nose up while rising and
+	# level out on the way down.
 	var target_pitch: float = 0.0
-	if not on_floor:
+	if on_floor:
+		_slope_pitch = lerpf(_slope_pitch, bike.slope_angle, blend)
+	else:
+		_slope_pitch = lerpf(_slope_pitch, 0.0, clampf(2.0 * delta, 0.0, 1.0))
 		target_pitch = clampf(bike.velocity.y / maxf(bike.hop_speed, 0.1), -0.3, 1.0) * deg_to_rad(hop_pitch_degrees)
 	_pitch = lerpf(_pitch, target_pitch, blend)
+	# Wheelie: ease the front up, with a little wobble while balancing.
+	var wobble: float = sin(Time.get_ticks_msec() * 0.006) * deg_to_rad(2.0) * bike.wheelie
+	_wheelie_pitch = ease(bike.wheelie, -1.8) * deg_to_rad(wheelie_degrees) + wobble
 
 	# In a skid the back end swings out, away from the way you're steering.
 	if bike.skidding and not _was_skidding_side_set():
 		_skid_side = -signf(bike.steer_input) if absf(bike.steer_input) > 0.1 else _skid_side
 	var target_yaw: float = _skid_side * deg_to_rad(skid_slide_degrees) * speed_frac if bike.skidding else 0.0
 	_skid_yaw = lerpf(_skid_yaw, target_yaw, clampf(5.0 * delta, 0.0, 1.0))
-	lean_node.transform.basis = Basis.from_euler(Vector3(_pitch, _skid_yaw, _lean))
+	var tilt := Basis.from_euler(Vector3(_pitch + _slope_pitch + _wheelie_pitch, _skid_yaw, _lean))
+	# Squash the whole bike a little on a hard landing, cartoon style.
+	var squish: float = clampf(_squash / maxf(landing_squash, 0.001), -1.0, 1.0) * 0.12 * bike_squash
+	var squash_scale := Basis.from_scale(Vector3(1.0 - squish * 0.4, 1.0 + squish, 1.0 - squish * 0.4))
+	lean_node.transform.basis = tilt * squash_scale
+	# A wheelie turns around the back tire, not the middle: lift to keep it on the ground.
+	var hill := Basis(Vector3.RIGHT, _slope_pitch)
+	lean_node.position = hill * Vector3(0.0, sin(_wheelie_pitch), 1.0 - cos(_wheelie_pitch)) * half_wheelbase
 
 	_update_skid_effects()
 	_animate_rider(delta, speed, speed_frac, on_floor)
@@ -199,7 +234,16 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 	var pedaling: float = bike.pedal_input if on_floor and not bike.crashed else 0.0
 	_pedal_effort = lerpf(_pedal_effort, pedaling, clampf(6.0 * delta, 0.0, 1.0))
 	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * TAU, 4.0)
-	_pedal_phase = fmod(_pedal_phase + pedaling * cadence * delta, TAU)
+	_pedal_phase = fposmod(_pedal_phase + pedaling * cadence * delta, TAU)
+
+	# Coasting, hopping or doing a wheelie: stop pedaling with the feet level
+	# and stand up off the seat.
+	var standing: bool = (bike.coasting or bike.hopping or not on_floor) and bike.wheelie < 0.5 and pedaling <= 0.0
+	_stand = lerpf(_stand, 1.0 if standing else 0.0, clampf(5.0 * delta, 0.0, 1.0))
+	if pedaling <= 0.0 and (standing or bike.wheelie > 0.0):
+		var level: float = _rider.level_crank_angle()
+		var to_level: float = wrapf(level - _pedal_phase, -PI * 0.5, PI * 0.5)
+		_pedal_phase = fposmod(_pedal_phase + to_level * clampf(6.0 * delta, 0.0, 1.0), TAU)
 
 	# Landing squash: a little spring that dips the rider and bounces back.
 	if not on_floor:
@@ -208,25 +252,44 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 		_squash_speed -= clampf(-_fall_speed / 8.0, 0.2, 1.0) * landing_squash * 30.0
 		_fall_speed = 0.0
 	_was_on_floor = on_floor
-	_squash_speed += (-_squash * 260.0 - _squash_speed * 18.0) * delta
-	_squash += _squash_speed * delta
+	# Small steps keep the stiff spring steady even when a frame takes long.
+	var left: float = minf(delta, 0.25)
+	while left > 0.0:
+		var step: float = minf(left, 1.0 / 120.0)
+		_squash_speed += (-_squash * 260.0 - _squash_speed * 18.0) * step
+		_squash += _squash_speed * step
+		left -= step
 
 	# Two bobs per pedal turn (one per foot), and a sway from side to side.
 	var bob: float = absf(sin(_pedal_phase)) * pedal_bob_height * _pedal_effort
 	var sway: float = sin(_pedal_phase) * deg_to_rad(pedal_sway_degrees) * _pedal_effort
 	var rider_lean: float = (_lean / maxf(deg_to_rad(max_lean_degrees), 0.01)) * deg_to_rad(rider_extra_lean_degrees)
-	var tuck: float = speed_frac * deg_to_rad(rider_tuck_degrees)
+	var tuck: float = speed_frac * deg_to_rad(rider_tuck_degrees) * (1.0 - 0.5 * _stand)
+	# Lean back to hold the front wheel up in a wheelie.
+	tuck -= ease(bike.wheelie, -1.8) * deg_to_rad(wheelie_lean_back_degrees)
+	var stand_up: float = _stand * coast_stand_height
 
 	# The body moves around its pivot on the seat.
 	var pivot: Vector3 = _rider.body_pivot()
 	# The model faces +Z, so leaning toward the bike's left is a negative Z turn here.
 	var turn := Basis.from_euler(Vector3(tuck, 0.0, -(sway + rider_lean)))
-	var body_delta := Transform3D(Basis.IDENTITY, pivot + Vector3(0.0, bob + _squash, 0.0)) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+	var body_delta := Transform3D(Basis.IDENTITY, pivot + Vector3(0.0, bob + _squash + stand_up, 0.0)) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
 
 	var bars_delta := Transform3D.IDENTITY
 	if _steer_pivot:
 		bars_delta = _bars_transform() * _steer_rest.affine_inverse()
 	_rider.update(body_delta, _pedal_phase, bars_delta)
+
+
+func _on_hopped() -> void:
+	# A quick spring up off the pedals.
+	_squash_speed += landing_squash * 12.0
+
+
+func _on_landed(fall_speed: float) -> void:
+	if fall_speed > 4.0 and _landing_dust:
+		_landing_dust.global_position = bike.global_position + Vector3.UP * 0.05
+		_landing_dust.restart()
 
 
 func _was_skidding_side_set() -> bool:
@@ -280,7 +343,9 @@ func _animate_crash(delta: float) -> void:
 		tip = 1.0 - ease(clampf((t - get_up) / 0.5, 0.0, 1.0), -2.0)
 	_lean = -bike.crash_side * deg_to_rad(70.0) * tip
 	_skid_yaw = 0.0
+	_wheelie_pitch = 0.0
 	lean_node.transform.basis = Basis.from_euler(Vector3(0.0, 0.0, _lean))
+	lean_node.position = Vector3.ZERO
 
 	if _rider == null:
 		return
@@ -387,6 +452,25 @@ func _make_dust() -> CPUParticles3D:
 	dust.mesh = puff
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dust)
+	return dust
+
+
+## A ring of dust that puffs out when the bike lands from a big jump.
+func _make_landing_dust() -> CPUParticles3D:
+	var dust: CPUParticles3D = _make_dust()
+	dust.name = "LandingDust"
+	dust.one_shot = true
+	dust.explosiveness = 0.9
+	dust.amount = 22
+	dust.lifetime = 0.8
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	dust.emission_ring_axis = Vector3.UP
+	dust.emission_ring_radius = 0.6
+	dust.emission_ring_inner_radius = 0.3
+	dust.emission_ring_height = 0.05
+	dust.spread = 80.0
+	dust.initial_velocity_min = 0.8
+	dust.initial_velocity_max = 1.6
 	return dust
 
 

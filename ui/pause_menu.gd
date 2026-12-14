@@ -5,6 +5,7 @@ extends CanvasLayer
 var _dim: ColorRect
 var _main: PanelContainer
 var _settings: SettingsPanel
+var _controls: ControlsPanel
 var _resume: Button
 var _was_mouse_mode: Input.MouseMode
 
@@ -40,6 +41,9 @@ func _ready() -> void:
 	_resume = KidTheme.make_button("Keep Riding")
 	_resume.pressed.connect(close)
 	box.add_child(_resume)
+	var how := KidTheme.make_button("How to Ride")
+	how.pressed.connect(_show_controls)
+	box.add_child(how)
 	var settings := KidTheme.make_button("Settings")
 	settings.pressed.connect(_show_settings)
 	box.add_child(settings)
@@ -52,6 +56,10 @@ func _ready() -> void:
 	_settings.visible = false
 	_settings.back_pressed.connect(_show_main)
 	center.add_child(_settings)
+	_controls = ControlsPanel.new()
+	_controls.visible = false
+	_controls.back_pressed.connect(_show_main)
+	center.add_child(_controls)
 	_resume.grab_focus.call_deferred()
 
 
@@ -75,7 +83,14 @@ func _show_settings() -> void:
 	_settings.first_focus.grab_focus()
 
 
+func _show_controls() -> void:
+	_main.visible = false
+	_controls.visible = true
+	_controls.first_focus.grab_focus()
+
+
 func _show_main() -> void:
 	_settings.visible = false
+	_controls.visible = false
 	_main.visible = true
 	_resume.grab_focus()

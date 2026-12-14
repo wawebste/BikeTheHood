@@ -3,9 +3,13 @@ extends CharacterBody3D
 ## Simple arcade bike controls for testing levels.
 ##
 ## Keyboard: W / Up = pedal, S / Down = brake and reverse,
-## A D / Left Right = steer, Space = hop.
+## A D / Left Right = steer, Space = bunny hop, Shift = wheelie (hold).
 ## Gamepad (Steam Deck too): right trigger = pedal, left trigger = brake,
-## left stick = steer, A / bottom button = hop.
+## left stick = steer, A / bottom button = bunny hop,
+## X / left button or right bumper = wheelie (hold).
+##
+## Hills: the bike slows down going up and picks up speed going down. Let go
+## of the pedals to coast: the pedals stop and the kid stands up.
 ##
 ## Camera: click in the game window to capture the mouse, then move the mouse
 ## to look around the bike (Esc lets the mouse go again). On a gamepad, use
@@ -16,9 +20,9 @@ extends CharacterBody3D
 @export var reverse_speed: float = 2.5
 @export var acceleration: float = 6.0
 @export var braking: float = 12.0
-@export var coast_drag: float = 2.5
+## How fast the bike slows down when you stop pedaling on flat ground.
+@export var coast_drag: float = 1.2
 @export var turn_rate: float = 2.4
-@export var hop_speed: float = 4.5
 @export var gravity: float = 20.0
 ## Off while a menu is showing: the bike stands still and ignores the pedals,
 ## steering and camera controls (the title screen uses this).
@@ -26,6 +30,39 @@ extends CharacterBody3D
 ## Paint the bike and helmet with the colors picked on the title screen
 ## (saved by the Game autoload). Turn off for bikes that aren't the player's.
 @export var use_saved_look: bool = true
+
+@export_group("Hills")
+## How hard hills pull on the bike, as a share of real gravity (9.8 m/s²).
+## 1 is real; lower is gentler. Kids get tired of slow climbs, so it's soft.
+@export_range(0.0, 1.5) var hill_pull: float = 0.7
+## How much a climb lowers the pedaling top speed. 1.6 makes a 15° hill about
+## 40% slower than flat ground.
+@export var uphill_slowdown: float = 1.6
+## Pedaling never gets slower than this uphill (m/s), so no hill is too steep.
+@export var min_climb_speed: float = 2.5
+## The fastest the bike goes, coasting or pedaling downhill (m/s).
+@export var downhill_max_speed: float = 12.5
+## Extra drag above max_speed, so downhill speed levels off gently.
+@export var overspeed_drag: float = 0.6
+## Riding off the top of a ramp launches the bike when the ground was carrying
+## it upward at least this fast (m/s). Lower means more air off small bumps.
+@export var launch_min_rise: float = 1.5
+## Extra pop off ramps, so jumps feel big (1 = none).
+@export var launch_boost: float = 1.4
+
+@export_group("Tricks")
+## How fast the bike pops up on a bunny hop (m/s). 5 is about 0.6 m high
+## for a tap, and about 1.1 m when the button is held.
+@export var hop_speed: float = 5.0
+## A hop pressed this long after rolling off an edge still works (seconds).
+@export var hop_grace_time: float = 0.15
+## A hop pressed this long before landing happens on landing (seconds).
+@export var hop_buffer_time: float = 0.15
+## Gravity is lighter while the hop button is held on the way up, so holding
+## it hops higher and tapping it does a little hop.
+@export_range(0.3, 1.0) var hop_hold_gravity: float = 0.55
+## Slowest speed for a wheelie (m/s). Below this the front wheel stays down.
+@export var wheelie_min_speed: float = 1.5
 
 @export_group("Skids and crashes")
 ## Braking above this speed (m/s) skids the back tire.
@@ -64,6 +101,25 @@ var crashed: bool = false
 var crash_time: float = 0.0
 ## Which way the bike falls: 1 = to its right, -1 = to its left.
 var crash_side: float = 1.0
+## How steep the ground is along the way the bike faces, in radians.
+## Positive when riding uphill, negative downhill. Read by BikeAnimator.
+var slope_angle: float = 0.0
+## True while letting the bike roll without pedaling. The kid stands up.
+var coasting: bool = false
+## 0 to 1: how far the front wheel is up in a wheelie. Read by BikeAnimator.
+var wheelie: float = 0.0
+## True from a bunny hop until the bike lands.
+var hopping: bool = false
+
+signal hopped
+signal landed(fall_speed: float)
+
+var _air_time: float = 0.0  # seconds since the wheels left the ground
+var _hop_buffer: float = 0.0  # seconds left on a hop pressed too early
+var _fall_speed: float = 0.0  # fastest downward speed in this jump
+var _was_on_floor: bool = true
+var _ground_rise: float = 0.0  # how fast the ground was carrying the bike up
+var _raw_slope: float = 0.0  # last tick's ground slope, not smoothed
 
 signal crash_started
 signal crash_ended
@@ -114,37 +170,111 @@ func _physics_process(delta: float) -> void:
 	var pedal: float = 0.0
 	var brake: float = 0.0
 	var steer: float = 0.0
+	var wheelie_held: bool = false
 	if controls_enabled:
 		pedal = Input.get_action_strength("bike_pedal")
 		brake = Input.get_action_strength("bike_brake")
 		steer = Input.get_axis("bike_steer_right", "bike_steer_left")
+		wheelie_held = Input.is_action_pressed("bike_wheelie")
+		if Input.is_action_just_pressed("bike_hop"):
+			_hop_buffer = hop_buffer_time
 	steer_input = steer
 	pedal_input = pedal
+	var on_floor: bool = is_on_floor()
+
+	# How steep the ground is, along the way the bike points.
+	var forward: Vector3 = -global_transform.basis.z
+	var along: Vector3 = forward
+	var launch: bool = false
+	if on_floor:
+		along = forward.slide(get_floor_normal()).normalized()
+		var raw: float = asin(clampf(along.y, -1.0, 1.0))
+		# The ground just dropped away under the front wheel at the top of a
+		# ramp (or a sharp hilltop): fly off it instead of rolling over the lip.
+		launch = _ground_rise > launch_min_rise and _raw_slope - raw > deg_to_rad(8.0)
+		_raw_slope = raw
+		slope_angle = lerpf(slope_angle, raw, clampf(12.0 * delta, 0.0, 1.0))
+	var climb: float = sin(slope_angle)  # + uphill, - downhill
+
+	# Top pedaling speed: lower uphill (but never a crawl), higher downhill.
+	var top: float = max_speed
+	if climb > 0.0:
+		top = maxf(max_speed * (1.0 - climb * uphill_slowdown), min_climb_speed)
+	else:
+		top = minf(max_speed - climb * 9.8 * hill_pull, downhill_max_speed)
 
 	if pedal > 0.0:
-		speed = move_toward(speed, max_speed * pedal, acceleration * delta)
+		var target: float = top * pedal
+		if speed < target:
+			speed = move_toward(speed, target, acceleration * delta)
+		else:
+			# Already faster (rolling downhill): pedaling doesn't slow you down.
+			speed = move_toward(speed, target, coast_drag * delta)
 	elif brake > 0.0:
 		var target: float = -reverse_speed if speed <= 0.5 else 0.0
 		speed = move_toward(speed, target, braking * brake * delta)
 	else:
-		speed = move_toward(speed, 0.0, coast_drag * delta)
+		# Rolling resistance fades away on downhills so coasting picks up speed.
+		var drag: float = coast_drag * clampf(1.0 + climb * 4.0, 0.0, 1.0) if climb < 0.0 else coast_drag
+		speed = move_toward(speed, 0.0, drag * delta)
+
+	# Hills pull on the bike when coasting, and help it along downhill.
+	# Brakes hold it still, and it never rolls backward on its own.
+	if on_floor and brake <= 0.0 and (pedal <= 0.0 or climb < 0.0):
+		var pull: float = -climb * 9.8 * hill_pull * delta
+		if speed > 0.0:
+			speed = maxf(speed + pull, 0.0)
+		elif climb < 0.0 and speed >= 0.0:
+			speed += pull
+	# Above normal top speed the wind slows the bike more, so downhills level off.
+	if speed > max_speed:
+		speed = move_toward(speed, max_speed, (speed - max_speed) * overspeed_drag * delta)
+	speed = minf(speed, downhill_max_speed)
+	coasting = on_floor and pedal <= 0.0 and brake <= 0.0 and speed > 2.0
 
 	# The back tire skids when braking hard at speed, or turning hard near top speed.
-	skidding = is_on_floor() and speed > skid_min_speed and (brake > 0.3 or (absf(steer) > 0.9 and speed > max_speed * 0.85))
+	skidding = on_floor and speed > skid_min_speed and (brake > 0.3 or (absf(steer) > 0.9 and speed > max_speed * 0.85))
+
+	# Wheelie: hold the button while rolling. It balances itself, no falling over.
+	var want_wheelie: bool = wheelie_held and on_floor and speed > wheelie_min_speed and not skidding
+	wheelie = move_toward(wheelie, 1.0 if want_wheelie else 0.0, (2.2 if want_wheelie else 3.5) * delta)
 
 	# Turn faster once moving, and steer the right way when reversing.
 	var grip: float = clampf(absf(speed) / 3.0, 0.0, 1.0)
 	rotate_y(steer * turn_rate * grip * signf(speed) * delta)
+	forward = -global_transform.basis.z
 
-	var forward: Vector3 = -global_transform.basis.z
+	# Bunny hop. It still works just after rolling off an edge, and a press just
+	# before landing hops as soon as the wheels touch down.
+	_hop_buffer = maxf(_hop_buffer - delta, 0.0)
+	_air_time = 0.0 if on_floor else _air_time + delta
+	var can_hop: bool = (on_floor or _air_time < hop_grace_time) and not hopping
+	if _hop_buffer > 0.0 and can_hop:
+		_hop_buffer = 0.0
+		hopping = true
+		on_floor = false
+		velocity.y = hop_speed
+		hopped.emit()
+
+	if launch and not hopping and on_floor:
+		on_floor = false
+		velocity.y = _ground_rise * launch_boost
+		_ground_rise = 0.0
+		_raw_slope = 0.0
+
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
-	if is_on_floor():
+	if on_floor:
 		velocity.y = 0.0
-		if controls_enabled and Input.is_action_just_pressed("bike_hop"):
-			velocity.y = hop_speed
+		# Remember the climb for a moment: going over the lip of a ramp, the
+		# ground under the bike flattens out just before the wheels leave it.
+		_ground_rise = maxf(along.y * speed, _ground_rise - 8.0 * delta)
 	else:
-		velocity.y -= gravity * delta
+		var g: float = gravity
+		if hopping and velocity.y > 0.0 and controls_enabled and Input.is_action_pressed("bike_hop"):
+			g *= hop_hold_gravity
+		velocity.y -= g * delta
+		_fall_speed = minf(_fall_speed, velocity.y)
 
 	var speed_before: float = speed
 	move_and_slide()
@@ -162,6 +292,20 @@ func _physics_process(delta: float) -> void:
 	if flat_speed < absf(speed):
 		speed = signf(speed) * flat_speed
 
+	var now_on_floor: bool = is_on_floor()
+	# Rolled off the end of something still going up: keep that upward speed.
+	if on_floor and not now_on_floor and not hopping and _ground_rise > launch_min_rise:
+		velocity.y = _ground_rise
+	if not now_on_floor:
+		_ground_rise = 0.0
+		_raw_slope = 0.0
+	if now_on_floor and not _was_on_floor:
+		hopping = false
+		if _air_time > 0.12:
+			landed.emit(-_fall_speed)
+		_fall_speed = 0.0
+	_was_on_floor = now_on_floor
+
 	_prev_xform = _curr_xform
 	_curr_xform = global_transform
 
@@ -170,6 +314,9 @@ func _start_crash(wall_normal: Vector3) -> void:
 	crashed = true
 	crash_time = 0.0
 	skidding = false
+	coasting = false
+	hopping = false
+	wheelie = 0.0
 	steer_input = 0.0
 	# Bounce back off the wall a little.
 	velocity = wall_normal * 2.5
@@ -277,6 +424,11 @@ func _setup_input() -> void:
 	_add_action("bike_steer_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
 	_add_action("bike_steer_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
 	_add_action("bike_hop", [KEY_SPACE], -1, 0.0, JOY_BUTTON_A)
+	_add_action("bike_wheelie", [KEY_SHIFT], -1, 0.0, JOY_BUTTON_X)
+	var bumper := InputEventJoypadButton.new()
+	bumper.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	if not InputMap.action_has_event("bike_wheelie", bumper):
+		InputMap.action_add_event("bike_wheelie", bumper)
 	# Right stick moves the camera. The triggers are separate axes, so no clash.
 	_add_action("camera_left", [], JOY_AXIS_RIGHT_X, -1.0)
 	_add_action("camera_right", [], JOY_AXIS_RIGHT_X, 1.0)
