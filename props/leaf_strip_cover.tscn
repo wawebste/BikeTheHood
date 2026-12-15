@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="1_x0klx"]
+[ext_resource type="PackedScene" path="res://assets/leaf_strip_cover.glb" id="1_xneki"]
+
+[node name="leaf_strip_cover" type="Node3D"]
+script = ExtResource("1_x0klx")
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_xneki")]

@@ -66,6 +66,7 @@ func _enter_tree() -> void:
 	dock.make_props_requested.connect(_make_props)
 	dock.add_terrain_requested.connect(_add_terrain)
 	dock.rebuild_streets_requested.connect(_rebuild_streets)
+	dock.dress_yards_requested.connect(_dress_yards)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	set_input_event_forwarding_always_enabled()
 	scene_changed.connect(func(_root): _clear_helpers())
@@ -868,6 +869,20 @@ func _finish_street() -> void:
 	sel.clear()
 	sel.add_node(st)
 	dock.set_status("Street drawn. Drag its points to bend it; pick it to make an end a cul-de-sac in the Inspector.")
+
+
+func _dress_yards() -> void:
+	var root := _scene_root()
+	if root == null or not (root is Node3D):
+		dock.set_status("Open a level first.")
+		return
+	var life := YardDresser.dress(root)
+	var total := 0
+	for c in life.get_children():
+		if c is PropScatter:
+			total += c.count()
+	EditorInterface.mark_scene_as_unsaved()
+	dock.set_status("Dressed the yards: %d little things placed (in the YardLife node). Save the level to keep them." % total)
 
 
 func _rebuild_streets() -> void:

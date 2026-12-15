@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/bike_kickstand_blue.glb" id="1_5bf2a"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_4dmkp"]
+size = Vector3(0.564953, 0.825544, 1.19)
+
+[node name="bike_kickstand_blue" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_5bf2a")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.00170053, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0777329, 0.412772, 0.015)
+shape = SubResource("BoxShape3D_4dmkp")

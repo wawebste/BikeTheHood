@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/mums_fall.glb" id="1_5pi86"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6iv8f"]
+size = Vector3(1.42553, 0.45, 0.67)
+
+[node name="mums_fall" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_5pi86")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.025, 0.225, -0.035)
+shape = SubResource("BoxShape3D_6iv8f")

@@ -12,7 +12,7 @@ import importlib
 
 MODELS = {}  # name -> (group, function, notes)
 
-GROUP_FILES = ["street_details", "places", "autumn_street", "craftsman", "photo_street", "roads", "people", "houses"]
+GROUP_FILES = ["street_details", "places", "autumn_street", "craftsman", "photo_street", "roads", "people", "houses", "yard_life"]
 
 
 def model(name, group, notes=""):

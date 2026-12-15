@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="1_5u7pm"]
+[ext_resource type="PackedScene" path="res://assets/chalk_doodles.glb" id="1_fv6s1"]
+
+[node name="chalk_doodles" type="Node3D"]
+script = ExtResource("1_5u7pm")
+
+[node name="Model" parent="." instance=ExtResource("1_fv6s1")]

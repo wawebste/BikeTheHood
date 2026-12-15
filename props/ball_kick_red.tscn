@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/ball_kick_red.glb" id="1_mokn1"]
+
+[node name="ball_kick_red" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_mokn1")]

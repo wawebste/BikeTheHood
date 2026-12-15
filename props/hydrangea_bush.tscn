@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/hydrangea_bush.glb" id="1_inp7a"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_li2yt"]
+size = Vector3(1.71235, 1.3692, 1.53484)
+
+[node name="hydrangea_bush" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_inp7a")]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0728704, 0.684601, -0.0903828)
+shape = SubResource("BoxShape3D_li2yt")

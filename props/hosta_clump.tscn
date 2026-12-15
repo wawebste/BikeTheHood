@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/hosta_clump.glb" id="1_ddqee"]
+
+[node name="hosta_clump" type="Node3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_ddqee")]

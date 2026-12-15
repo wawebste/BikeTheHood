@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/leaf_lawn_drift.glb" id="1_7vfkv"]
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="1_eywux"]
+
+[node name="leaf_lawn_drift" type="Node3D"]
+script = ExtResource("1_eywux")
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_7vfkv")]

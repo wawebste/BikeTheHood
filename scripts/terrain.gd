@@ -11,6 +11,7 @@ extends StaticBody3D
 ## Grass turns to dirt where the ground gets steep.
 
 const MAX_HEIGHT := 40.0
+const GROUND_SHADER := preload("res://shaders/ground_grass.gdshader")
 
 ## How many squares across (x) and deep (z).
 @export var cells := Vector2i(128, 128):
@@ -44,7 +45,7 @@ const MAX_HEIGHT := 40.0
 
 var _mesh_instance: MeshInstance3D
 var _collision: CollisionShape3D
-var _material: StandardMaterial3D
+var _material: ShaderMaterial
 var _rebuild_queued := false
 var _collision_queued := false
 
@@ -52,6 +53,12 @@ var _collision_queued := false
 func _ready() -> void:
 	_resize_heights(cells)
 	rebuild(true)
+
+
+## The ground's material (the YardLife node scatters fall leaves on it).
+func ground_material() -> ShaderMaterial:
+	_ensure_nodes()
+	return _material
 
 
 # --- Heights ----------------------------------------------------------------
@@ -317,11 +324,11 @@ func rebuild(with_collision: bool = true) -> void:
 
 func _ensure_nodes() -> void:
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.vertex_color_is_srgb = true  # so the grass looks like the color picked in the Inspector
-		_material.roughness = 0.95
-		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Grass with patches, clumps and fall leaves (shaders/ground_grass.gdshader).
+		# The grass and dirt colors come from the vertex colors (sRGB, so the
+		# grass looks like the color picked in the Inspector).
+		_material = ShaderMaterial.new()
+		_material.shader = GROUND_SHADER
 	if _mesh_instance == null:
 		_mesh_instance = MeshInstance3D.new()
 		_mesh_instance.name = "Mesh"
