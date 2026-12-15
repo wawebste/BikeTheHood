@@ -27,7 +27,7 @@ func _ready() -> void:
 	_graphics = _add_button(box, _cycle_graphics)
 	_wind = _add_button(box, func(): Game.set_wind(not Game.wind); _refresh())
 	_cars = _add_button(box, func(): Game.set_cars(not Game.cars); _refresh())
-	_season = _add_button(box, func(): Game.set_season(1 - Game.season); _refresh())
+	_season = _add_button(box, _cycle_season)
 
 	var sound := HBoxContainer.new()
 	sound.add_theme_constant_override("separation", 20)
@@ -77,9 +77,15 @@ func _cycle_graphics() -> void:
 	_refresh()
 
 
+func _cycle_season() -> void:
+	var i := Season.ORDER.find(Game.season)
+	Game.set_season(Season.ORDER[(i + 1) % Season.ORDER.size()])
+	_refresh()
+
+
 func _refresh() -> void:
 	_graphics.text = "Graphics: " + QUALITY_HINTS[Graphics.quality]
 	_wind.text = "Windy trees: " + ("On" if Game.wind else "Off")
 	_cars.text = "Cars driving: " + ("On" if Game.cars else "Off")
-	_season.text = "Season: " + ("Autumn" if Game.season == 1 else "Summer")
+	_season.text = "Season: " + Season.NAMES.get(Game.season, "Autumn")
 	_fullscreen.text = "Full screen: " + ("On" if Game.fullscreen else "Off")

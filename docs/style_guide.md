@@ -115,7 +115,8 @@ has the same feel. If you add a new look, give it the same settings as
   `scripts/season.gd`.
 - **Falling leaves.** A `FallingLeaves` node (`scripts/falling_leaves.gd`)
   follows the camera and drops about 150 leaves at a time in autumn colors.
-  It stops in summer. Change **Leaves**, **Fall Speed** and **Breeze** in the
+  In winter it drops snowflakes instead (**Snowflakes**, **Snow Speed**). It
+  stops in spring and summer. Change **Leaves**, **Fall Speed** and **Breeze** in the
   Inspector.
 
 Both are cheap enough for the Steam Deck: the leaves are 2 triangles each and
@@ -156,12 +157,21 @@ is on the DayNight node in the Inspector.
 ## The Season node
 
 Every level has a **Season** node (the test street and new neighborhoods
-have one already). Pick **Autumn** or **Summer** in the Inspector:
+have one already). Pick **Spring**, **Summer**, **Autumn** or **Winter** in
+the Inspector (players pick one in Settings):
 
 - The sky, sun and grass switch to that season's settings.
 - Tree leaves (and lawn patches) change color in the 3D view and in the
   game. The models themselves aren't changed, so you can switch back any time.
 - `tree_street_oak` is autumn by default and turns green in summer.
+- Spring looks like summer for now. It has its own settings in the Inspector
+  (Spring group) for when it gets its own look.
+- Winter has a cold gray sky (`looks/winter_overcast.tres`), snow on the
+  ground, lawns and leaf piles, bare leafy trees (evergreens keep their
+  needles; turn off **Bare Trees In Winter** for brown leaves instead), and
+  snow falling instead of leaves.
+- The Christmas lights on the houses only show in winter.
 
-To give another model season colors, add its material names to the `AUTUMN`
-or `SUMMER` lists in `scripts/season.gd`.
+To give another model season colors, add its material names to the `AUTUMN`,
+`SUMMER` or `WINTER` lists in `scripts/season.gd`. Leaves that drop in winter
+go in the `BARE` list.
