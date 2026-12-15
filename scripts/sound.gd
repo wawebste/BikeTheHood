@@ -11,6 +11,7 @@ extends Node
 ##   crickets and an owl at night, a breeze when the wind is on) come from
 ##   the Ambience node, which follows the time of day of the level's
 ##   DayNight node.
+## * Driving cars hum and honk, and people shout "CAR!!!" (see Traffic).
 ##
 ## The sounds are in sounds/ and are made by tools/audio/make_sounds.py.
 ## How loud everything is comes from the Volume setting (Game.volume), which
@@ -45,6 +46,11 @@ const STREAMS := {
 	"ui_toggle": "res://sounds/ui_toggle.wav",
 	"ui_ride": "res://sounds/ui_ride.wav",
 	"ui_pause": "res://sounds/ui_pause.wav",
+	"car_engine": "res://sounds/car_engine.wav",
+	"car_horn": "res://sounds/car_horn.wav",
+	"shout_car_kid1": "res://sounds/shout_car_kid1.wav",
+	"shout_car_kid2": "res://sounds/shout_car_kid2.wav",
+	"shout_car_adult": "res://sounds/shout_car_adult.wav",
 }
 
 ## Most one-shot sounds in the world at once (Steam Deck friendly).

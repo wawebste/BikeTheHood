@@ -23,7 +23,7 @@ LEAVES = ("LitterBrown", "LitterRust", "LitterTan", "LitterBrown", "LitterOrange
 
 # --- Tall street tree ------------------------------------------------------------
 
-@model("tree_street_oak", G, "Tall street tree: straight trunk, canopy high up (ride under it). Autumn colors; the Season node turns it green in summer.")
+@model("tree_street_oak", G, "Tall street tree: straight trunk, wide canopy high up (ride under it, in its shade). Autumn colors; the Season node turns it green in summer.")
 def tree_street_oak(m):
     p = m.root
     r = m.rand
@@ -31,29 +31,35 @@ def tree_street_oak(m):
     # Root flare, then a long straight trunk that gets thinner
     p.cylinder((0, 0, 0), 0.42, 0.5, "StreetOakBark", segments=7, radius_top=0.28)
     p.cylinder((0, 0, 0.5), 0.28, trunk_h - 0.5, "StreetOakBark", segments=7, radius_top=0.18)
-    # Main branches reaching up and out
+    # Main branches reaching up and far out, like an old street oak
     tips = []
-    for i in range(4):
-        a = i * math.pi / 2 + r.uniform(-0.4, 0.4)
-        lean = r.uniform(28, 40)
-        length = r.uniform(2.6, 3.2)
+    for i in range(5):
+        a = i * 2 * math.pi / 5 + r.uniform(-0.3, 0.3)
+        lean = r.uniform(52, 64)
+        length = r.uniform(3.8, 4.5)
         base_z = trunk_h - r.uniform(0.3, 1.2)
-        p.cylinder((0, 0, 0), 0.13, length, "StreetOakBark", segments=5, radius_top=0.06,
+        p.cylinder((0, 0, 0), 0.14, length, "StreetOakBark", segments=5, radius_top=0.06,
                    xf=at(0, 0, base_z, rz=math.degrees(a)) @ at(rx=-lean))
         tip_r = math.sin(math.radians(lean)) * length
         tips.append((math.cos(a + math.pi / 2) * tip_r, math.sin(a + math.pi / 2) * tip_r,
                      base_z + math.cos(math.radians(lean)) * length))
     p.cylinder((0, 0, trunk_h), 0.16, 1.6, "StreetOakBark", segments=5, radius_top=0.06)
-    # Canopy: a crown of squashed leaf clumps around the branch tips and on top
-    clumps = [(0, 0, trunk_h + 3.0, 2.0)]
+    # Canopy: a wide, flat-topped crown of squashed leaf clumps. Big ones
+    # over the branch tips, a ring between them, and a dome on top, so it
+    # covers about 11 m across (14 m in the game) and throws a big shadow.
+    clumps = [(0, 0, trunk_h + 3.1, 2.3)]
     for (x, y, z) in tips:
-        clumps.append((x, y, z + 0.2, r.uniform(1.5, 1.9)))
-    for i in range(7):
+        clumps.append((x, y, z + 0.3, r.uniform(1.8, 2.2)))
+    for i in range(5):  # between the branch tips, a little further in
+        a = (i + 0.5) * 2 * math.pi / 5 + r.uniform(-0.2, 0.2)
+        d = r.uniform(3.0, 3.9)
+        clumps.append((math.cos(a) * d, math.sin(a) * d, trunk_h + r.uniform(1.6, 2.4), r.uniform(1.6, 2.0)))
+    for i in range(6):  # the middle, to fill the crown in
         a = r.uniform(0, 2 * math.pi)
-        d = r.uniform(1.0, 2.9)
-        clumps.append((math.cos(a) * d, math.sin(a) * d, trunk_h + r.uniform(0.9, 3.4), r.uniform(1.1, 1.6)))
+        d = r.uniform(1.2, 2.6)
+        clumps.append((math.cos(a) * d, math.sin(a) * d, trunk_h + r.uniform(2.2, 3.4), r.uniform(1.4, 1.8)))
     for i, (x, y, z, rad) in enumerate(clumps):
-        p.ball((x, y, z), rad, CANOPY[i % len(CANOPY)], scale=(1, 1, 0.72), detail=2)
+        p.ball((x, y, z), rad, CANOPY[i % len(CANOPY)], scale=(1, 1, 0.66), detail=2)
     return m
 
 

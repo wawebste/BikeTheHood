@@ -70,6 +70,7 @@ func _build() -> void:
 	_woods()
 	_walls()
 	_people()
+	_traffic()
 	_player()
 	_yard_life()
 	_save()
@@ -625,7 +626,8 @@ func _street_details() -> void:
 			if not line.bulbs.is_empty() and s > total - 20.0:
 				return null
 			p.y = _road_h(p)
-			var cars := ["car_sedan_white", "station_wagon", "car_pickup_red", "car_pickup_black"]
+			var cars := ["car_sedan_white", "station_wagon", "car_pickup_red", "car_pickup_black",
+				"car_minivan_blue", "car_hatchback_yellow", "car_suv_green"]
 			var yaw := atan2(dir.x, dir.z)
 			var car_box := _box_for(cars[0], Transform3D(Basis(Vector3.UP, yaw), p), 0.3)
 			_add(cars[rng.randi() % cars.size()], "Props", Transform3D(Basis(Vector3.UP, yaw), p))
@@ -921,6 +923,14 @@ func _people() -> void:
 			var p: Vector3 = trees_near[k] + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
 			p.y = _ground(p)
 			_person("squirrel", p, Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)))
+
+
+## Cars driving around the streets (they find the streets by themselves).
+func _traffic() -> void:
+	var t := Traffic.new()
+	t.name = "Traffic"
+	level.add_child(t)
+	t.owner = level
 
 
 func _player() -> void:
