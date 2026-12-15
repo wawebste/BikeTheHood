@@ -428,6 +428,104 @@ def owl():
         place(buf, v * np.sin(np.pi * tt / d) ** 1.2, at, 1.0)
     write("owl", buf, -12)
 
+# ------------------------------------------------------------------ cars
+
+def car_engine():
+    # A small car rolling by: a low engine hum (firing pulses at 40 Hz plus
+    # harmonics) and soft tire roar. The game raises the pitch with speed.
+    s = 2.0
+    t = t_axis(s)
+    f0 = 40.0  # a whole number of cycles in 2 s, so it loops cleanly
+    ph = 2 * np.pi * f0 * t
+    hum = sum(np.sin(k * ph + k * 0.7) / k ** 1.1 for k in range(1, 14))
+    # Firing pulses wobble a little (a whole number of wobbles per loop too).
+    hum *= 1.0 + 0.25 * np.sin(2 * np.pi * 3.0 * t)
+    hum = shape(hum, band(30, 700))
+    roar = shape(noise(s), band(150, 1400)) * 0.35
+    write("car_engine", hum + roar, -6, loop=True)
+
+
+def car_horn():
+    # "Beep beep!": a friendly two-note horn.
+    s = 0.75
+    buf = np.zeros(int(s * RATE))
+    for at in (0.0, 0.32):
+        d = 0.2
+        m = int(d * RATE)
+        tt = np.arange(m) / RATE
+        v = np.zeros(m)
+        for f in (415.0, 523.0):
+            ph = 2 * np.pi * f * tt
+            v += sum(np.sin(k * ph) / k for k in range(1, 12, 2))  # square-ish
+        v = shape(np.pad(v, (0, m)), band(300, 3500))[:m]
+        e = np.clip(tt / 0.01, 0, 1) * np.clip((d - tt) / 0.03, 0, 1)
+        place(buf, v * e, at)
+    write("car_horn", buf, -8)
+
+
+def _resonate(x, freqs, bws):
+    """Run x through one formant (a two-pole resonator) whose frequency and
+    bandwidth change over time (arrays, Hz)."""
+    T = 1.0 / RATE
+    c = -np.exp(-2 * np.pi * bws * T)
+    b = 2 * np.exp(-np.pi * bws * T) * np.cos(2 * np.pi * freqs * T)
+    a = 1.0 - b - c
+    y = np.zeros(len(x))
+    y1 = y2 = 0.0
+    for i in range(len(x)):
+        v = a[i] * x[i] + b[i] * y1 + c[i] * y2
+        y[i] = v
+        y2, y1 = y1, v
+    return y
+
+
+def _glide(t, points):
+    """A curve through (time, value) points."""
+    ts, vs = zip(*points)
+    return np.interp(t, ts, vs)
+
+
+def shout_car(name, pitch, formant_scale, length=0.62):
+    # Someone shouting "CAR!": a "k" click, then "aaa" sliding into "r".
+    # Made by a tiny formant voice: buzzing vocal cords (a pitch with lots
+    # of harmonics) shaped by the mouth (four resonances that move from
+    # "ah" to "r").
+    n = int(length * RATE)
+    t = np.arange(n) / RATE
+    end = length
+    # Pitch: jumps up for the shout, then falls off.
+    f0 = pitch * _glide(t, [(0, 0.92), (0.12, 1.12), (0.3, 1.06), (end - 0.1, 0.88), (end, 0.8)])
+    f0 *= 1.0 + 0.012 * np.sin(2 * np.pi * 5.5 * t) + 0.006 * np.cumsum(rng.standard_normal(n)) / np.sqrt(n)
+    ph = 2 * np.pi * np.cumsum(f0) / RATE
+    k_max = int(5500 / pitch)
+    voice = sum(np.sin(k * ph) / k ** 0.9 for k in range(1, k_max + 1))  # loud voice: bright buzz
+    voice_on = _glide(t, [(0, 0), (0.065, 0), (0.09, 1), (end - 0.16, 1), (end, 0)])
+    breath = shape(noise(length), band(500, 6000)) * _glide(t, [(0, 0), (0.03, 0), (0.04, 0.6), (0.09, 0.25), (end, 0.08)])
+    src = voice * voice_on * 0.3 + breath
+    # The mouth: "ah" (wide open) gliding to "r" near the end.
+    r_at = end - 0.22
+    sc = formant_scale
+    f1 = sc * _glide(t, [(0, 980), (r_at, 1000), (end, 620)])
+    f2 = sc * _glide(t, [(0, 1650), (0.1, 1380), (r_at, 1350), (end, 1250)])
+    f3 = sc * _glide(t, [(0, 3100), (r_at, 3150), (end, 2050)])
+    f4 = sc * np.full(n, 4300.0)
+    y = np.zeros(n)
+    for f, bw, g in ((f1, 110, 1.0), (f2, 120, 0.8), (f3, 170, 0.45), (f4, 250, 0.25)):
+        y += g * _resonate(src, f, np.full(n, bw * sc))
+    # The "k": a short click of noise right at the start.
+    k_len = int(0.03 * RATE)
+    burst = shape(noise(0.03), band(1800, 4200)) * env_ad(k_len, 0.002, 0.008)
+    y[:k_len] += burst * np.max(np.abs(y)) * 2.5 / max(np.max(np.abs(burst)), 1e-9)
+    write(name, y, -3)
+
+
+def car_sounds():
+    car_engine()
+    car_horn()
+    shout_car("shout_car_kid1", 400.0, 1.0)     # a girl
+    shout_car("shout_car_kid2", 320.0, 0.93)    # a boy
+    shout_car("shout_car_adult", 185.0, 0.74)   # a grown-up
+
 
 # ------------------------------------------------------------------ menus
 
@@ -474,6 +572,7 @@ def main():
     bark("dog_woof", False)
     owl()
     ui_sounds()
+    car_sounds()
 
 
 if __name__ == "__main__":

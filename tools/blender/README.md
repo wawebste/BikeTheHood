@@ -234,3 +234,26 @@ why the lamp is called `lamp_post`.
    Copy one from `street_details.py` to start.
 3. Add `"people"` to `GROUP_FILES` in `bth_models/__init__.py`.
 4. Run `make_models.bat people`.
+
+## Cars (`cars.py`)
+
+Rounded cars for parking along the curbs and for driving around (the
+Traffic node). Each body is a smooth "loft" of slices from nose to tail, with
+a cabin whose windows, roof and pillars are painted by where they are, so
+nothing is a plain box. The wheels are separate parts (`WheelFL`, `WheelFR`,
+`WheelBL`, `WheelBR`, origin on the axle) so driving cars can spin and steer
+them. Keep those names if you change a car. Sizes are real; `props/` and the
+driving cars make them 1.3× bigger like the houses.
+
+| Model | Size (m) | Notes |
+| --- | --- | --- |
+| `car_sedan_white` | 4.8 long | Remade, rounder. |
+| `station_wagon` | 5.1 long | Remade. Wood panels on the sides, roof rails. |
+| `car_pickup_red` | 6.0 long | Remade. Open bed with a tailgate. |
+| `car_pickup_black` | 6.0 long | Same truck in black. |
+| `car_minivan_blue` | 5.2 long | New. Sliding door. |
+| `car_hatchback_yellow` | 4.1 long | New. Small and round. |
+| `car_suv_green` | 5.1 long | New. Roof rack and a spare tire on the back. |
+
+If you remake a car, its `props/<name>.tscn` collision box may need the
+same delete-and-re-add as other models (see above).
