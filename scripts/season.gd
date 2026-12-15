@@ -39,6 +39,12 @@ enum Kind { SUMMER, AUTUMN }
 			if mat is ShaderMaterial:
 				mat.set_shader_parameter("sway", wind_strength)
 
+## Christmas lights on the houses (turn off for the rest of the year).
+@export var christmas_lights := true:
+	set(value):
+		christmas_lights = value
+		ChristmasLights.show_all(get_tree() if is_inside_tree() else null, value)
+
 @export_group("Autumn")
 ## Overcast sky, soft light and a little haze, like the reference photo.
 @export var autumn_environment: Environment = preload("res://looks/autumn_overcast.tres")
@@ -109,6 +115,7 @@ var _made := {}  # "season/material" -> recolored (and swaying) copy of the mate
 
 
 func _ready() -> void:
+	ChristmasLights.show_all(get_tree(), christmas_lights)
 	get_tree().node_added.connect(_on_node_added)
 	_apply_all.call_deferred()
 

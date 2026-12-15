@@ -1,5 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
+[ext_resource type="Script" path="res://scripts/christmas_lights.gd" id="2_lights"]
 [ext_resource type="PackedScene" path="res://assets/house_craftsman_sage.glb" id="1_model"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_1"]
@@ -13,3 +14,6 @@ scale = Vector3(1.3, 1.3, 1.3)
 [node name="Collision" type="CollisionShape3D" parent="."]
 position = Vector3(0, 7.18, -0.36)
 shape = SubResource("BoxShape3D_1")
+
+[node name="ChristmasLights" type="Node3D" parent="."]
+script = ExtResource("2_lights")
