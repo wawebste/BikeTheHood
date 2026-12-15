@@ -1,4 +1,4 @@
-[gd_scene load_steps=110 format=4]
+[gd_scene load_steps=114 format=4]
 
 [ext_resource type="Environment" path="res://looks/autumn_overcast.tres" id="1_8vcux"]
 [ext_resource type="Script" path="res://scripts/season.gd" id="2_uv5dd"]
@@ -84,6 +84,10 @@
 [ext_resource type="Script" path="res://scripts/draw_distance.gd" id="82_5x67j"]
 [ext_resource type="PackedScene" path="res://scenes/bike_player.tscn" id="83_ebm2f"]
 [ext_resource type="Script" path="res://scripts/bike_player.gd" id="84_6wym0"]
+[ext_resource type="Script" path="res://scripts/traffic/traffic.gd" id="85_traff"]
+[ext_resource type="PackedScene" path="res://props/car_minivan_blue.tscn" id="86_vanbl"]
+[ext_resource type="PackedScene" path="res://props/car_hatchback_yellow.tscn" id="87_hatch"]
+[ext_resource type="PackedScene" path="res://props/car_suv_green.tscn" id="88_suvgr"]
 
 [sub_resource type="Curve3D" id="Curve3D_k83de"]
 bake_interval = 1.0
@@ -3458,7 +3462,7 @@ transform = Transform3D(-0.987626, 0, 0.156828, 0, 1, 0, -0.156828, 0, -0.987626
 [node name="station_wagon" type="StaticBody3D" parent="Props" instance=ExtResource("52_11ljr")]
 transform = Transform3D(-0.91383, 0, 0.406096, 0, 1, 0, -0.406096, 0, -0.91383, -149.641, -0.397527, -96.3184)
 
-[node name="car_pickup_black2" type="StaticBody3D" parent="Props" instance=ExtResource("51_mu3x1")]
+[node name="car_minivan_blue" type="StaticBody3D" parent="Props" instance=ExtResource("86_vanbl")]
 transform = Transform3D(0.883916, 0, 0.467645, 0, 1, 0, -0.467645, 0, 0.883916, 161.228, 4.28222, -81.5629)
 
 [node name="fire_hydrant" type="StaticBody3D" parent="Props" instance=ExtResource("53_01oku")]
@@ -3575,10 +3579,10 @@ transform = Transform3D(-0.989835, 0, -0.142219, 0, 1, 0, 0.142219, 0, -0.989835
 [node name="lamp_post33" type="StaticBody3D" parent="Props" instance=ExtResource("50_o4pwg")]
 transform = Transform3D(0.861741, 0, -0.507348, 0, 1, 0, 0.507348, 0, 0.861741, 151.445, -0.809762, 3.2964)
 
-[node name="station_wagon3" type="StaticBody3D" parent="Props" instance=ExtResource("52_11ljr")]
+[node name="car_suv_green" type="StaticBody3D" parent="Props" instance=ExtResource("88_suvgr")]
 transform = Transform3D(0.345308, 0, 0.938489, 0, 1, 0, -0.938489, 0, 0.345308, -131.358, -1.60842, 45.2853)
 
-[node name="car_pickup_red3" type="StaticBody3D" parent="Props" instance=ExtResource("55_y474e")]
+[node name="car_hatchback_yellow" type="StaticBody3D" parent="Props" instance=ExtResource("87_hatch")]
 transform = Transform3D(0.383586, 0, 0.923505, 0, 1, 0, -0.923505, 0, 0.383586, 130.436, 0.141642, 2.98306)
 
 [node name="fire_hydrant12" type="StaticBody3D" parent="Props" instance=ExtResource("53_01oku")]
@@ -3668,7 +3672,7 @@ transform = Transform3D(-0.20035, 0, -0.979724, 0, 1, 0, 0.979724, 0, -0.20035, 
 [node name="lamp_post45" type="StaticBody3D" parent="Props" instance=ExtResource("50_o4pwg")]
 transform = Transform3D(-0.411453, 0, 0.911431, 0, 1, 0, -0.911431, 0, -0.411453, 25.41, 2.2602, 89.296)
 
-[node name="car_pickup_red4" type="StaticBody3D" parent="Props" instance=ExtResource("55_y474e")]
+[node name="car_minivan_blue2" type="StaticBody3D" parent="Props" instance=ExtResource("86_vanbl")]
 transform = Transform3D(0.996744, 0, 0.0806298, 0, 1, 0, -0.0806298, 0, 0.996744, 24.1136, 2.71636, 74.6438)
 
 [node name="fire_hydrant21" type="StaticBody3D" parent="Props" instance=ExtResource("53_01oku")]
@@ -4505,6 +4509,9 @@ shape = SubResource("BoxShape3D_t0v7y")
 [node name="@CollisionShape3D@68" type="CollisionShape3D" parent="EdgeWalls"]
 transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 263, 20, 0)
 shape = SubResource("BoxShape3D_r0qxq")
+
+[node name="Traffic" type="Node3D" parent="."]
+script = ExtResource("85_traff")
 
 [node name="BikePlayer" type="CharacterBody3D" parent="." instance=ExtResource("83_ebm2f")]
 transform = Transform3D(0.139115, 0, -0.990276, 0, 1, 0, 0.990276, 0, 0.139115, -40.4689, -0.602554, 8.70523)

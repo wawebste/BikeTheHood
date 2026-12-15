@@ -6,6 +6,7 @@ extends Node
 ## * The bike and helmet colors and the mohawk, picked on the title screen.
 ##   Every BikePlayer with "Use Saved Look" on is painted with them.
 ## * Wind and season, sent to every Season node when a level loads.
+## * Cars driving on the streets (on or off).
 ## * Sound volume and full screen.
 ##
 ## It also opens the pause menu (Esc on the keyboard, Start or Menu on a
@@ -47,6 +48,8 @@ var bike_color: int = 0
 var helmet_color: int = 0
 var mohawk: bool = true
 var wind: bool = true
+## Cars drive around the streets (Traffic nodes).
+var cars: bool = true
 ## Same numbers as Season.Kind: 0 summer, 1 autumn, 2 spring, 3 winter.
 var season: int = 1
 ## 0 to 1.
@@ -127,6 +130,14 @@ func set_wind(on: bool) -> void:
 	save()
 
 
+func set_cars(on: bool) -> void:
+	cars = on
+	for node in get_tree().root.find_children("*", "Node", true, false):
+		if node is Traffic:
+			node.set_enabled(cars)
+	save()
+
+
 func set_season(value: int) -> void:
 	season = value if Season.NAMES.has(value) else Season.Kind.AUTUMN
 	for node in get_tree().root.find_children("*", "Node", true, false):
@@ -182,6 +193,7 @@ func save() -> void:
 	cfg.set_value("player", "helmet_color", HELMET_COLORS[helmet_color][0])
 	cfg.set_value("player", "mohawk", mohawk)
 	cfg.set_value("world", "wind", wind)
+	cfg.set_value("world", "cars", cars)
 	cfg.set_value("world", "season", Season.NAMES[season].to_lower())
 	cfg.set_value("sound", "volume", volume)
 	cfg.set_value("display", "fullscreen", fullscreen)
@@ -196,6 +208,7 @@ func _load() -> void:
 	helmet_color = _find_color(HELMET_COLORS, cfg.get_value("player", "helmet_color", ""), 0)
 	mohawk = bool(cfg.get_value("player", "mohawk", true))
 	wind = bool(cfg.get_value("world", "wind", true))
+	cars = bool(cfg.get_value("world", "cars", true))
 	season = Season.Kind.AUTUMN
 	var saved := str(cfg.get_value("world", "season", "autumn"))
 	for kind in Season.NAMES:
