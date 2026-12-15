@@ -156,6 +156,36 @@ sit at x = -20 so the wall lines up behind the stone planters. The colors are
 in the `PALETTE.update(...)` at the top of `bth_models/craftsman.py`; add a
 new `@model` at the bottom for another color.
 
+## Everyday houses
+
+![The ranch, bungalow and three-story house before and after](../../docs/images/houses_before_after.jpg)
+
+The other five houses, remade with the craftsman houses' detail so the whole
+street matches: windows with white trim, sills and bars in the top sash,
+corner and belt boards, deep roof overhangs with white bargeboards, knee
+braces and rafter tails, shingled gables with vents, porches with white
+tapered columns on brick or stone piers, carriage garage doors, chimneys,
+porch lights (they glow at night) and bushes. Each keeps its own shape and
+colors so the street still has variety. They sit on flat ground (no raised
+yard), inside the old models' footprints, so the houses already placed in
+the levels just update.
+
+| Model | Size (m) | Notes |
+| --- | --- | --- |
+| `house_2story_garage_left` | 13.5 × 10.4, 9.3 tall | Sage, long porch on brick piers, front gable over the middle, gabled garage on the left. About 5,000 triangles. |
+| `house_2story_garage_right` | 13.6 × 10.4, 9.3 tall | Brick downstairs, slate blue shingles upstairs, gabled entry portico, flower box, wood carriage doors on the right. |
+| `house_3story_garage_right` | 14.1 × 10.6, 10.3 tall | Mustard and cream, tall shingled front gable for the third floor, stone porch with a pediment over the steps. |
+| `house_ranch` | 14.3 × 10.7, 6.9 tall | One story, low hip roof, brick base, picture window, gabled entry porch, garage under the same roof. |
+| `house_suburban` | 7.8 × 8.5, 6.8 tall | Small bungalow: front gable with rust shingles, gabled porch on stone piers to one side, stone chimney. |
+
+They're in `bth_models/houses.py`. Material names matter to the game:
+"Roof" in a name gets Christmas lights along its front edges, "Door" (but
+not "Garage") is the front door that gets a wreath, "PorchCeiling" gets
+swags and "Boxwood" bushes get net lights. Don't use those words for
+anything else (a stripe colored "...Roof" would get lights on it). Siding
+lines (`courses()`) skip the windows and doors already on the wall, so add
+lines after the windows.
+
 ### Collision shapes
 
 `kit.Model.collider()` makes a part named `Collision-colonly`. Godot turns
@@ -180,6 +210,7 @@ tools/blender/
     places.py            playground, store, school, pond, skate park, ...
     autumn_street.py     street tree, stone wall, stone planter, leaf litter
     craftsman.py         craftsman houses with their front yards
+    houses.py            the other five houses, in the same craftsman detail
     photo_street.py      mailbox, cars, drains, leaf drifts, rocks, shrubs, more street trees
     roads.py             the road tiles, with grass strips and sidewalks
 ```
