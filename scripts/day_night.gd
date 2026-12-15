@@ -7,7 +7,8 @@ extends Node
 ## out a cool moonlight at night, and turns on the night lights: the string
 ## lights on the street trees, the lamp posts, the Christmas lights on the
 ## houses, and any light in the "night_lights" group. A light in that group can
-## have its own night brightness in a "night_energy" metadata value.
+## have its own night brightness in a "night_energy" metadata value. At night
+## the player's bike gets a small headlight too (see bike_light).
 ##
 ## Press F8 in the game to jump ahead 3 hours (handy to see the night).
 ##
@@ -30,15 +31,25 @@ extends Node
 @export_range(10.0, 90.0) var noon_height := 55.0
 
 @export_group("Night")
-## How bright the moonlight is (a cool blue light so you can still see).
-@export var moon_energy := 0.22
+## How bright the moonlight is (a faint cool blue light, just enough to
+## make out the street).
+@export var moon_energy := 0.1
 @export var moon_color := Color(0.62, 0.72, 1.0)
 ## How much sky and ambient light is left in the middle of the night (0-1).
-@export_range(0.0, 1.0) var night_sky := 0.07
+## Low, so it really feels like being out on the street at night: you see
+## mostly what the street lamps, porch lights and string lights light up.
+@export_range(0.0, 1.0) var night_sky := 0.035
+## The night sky's colors (top and down by the trees) and the night haze.
+@export var night_sky_top := Color(0.035, 0.05, 0.11)
+@export var night_sky_horizon := Color(0.09, 0.1, 0.16)
+@export var night_fog := Color(0.1, 0.12, 0.2)
 ## How bright the glowing bulbs (string lights, lamps) get at night.
 @export var bulb_glow := 12.0
 ## Energy of the real lights (OmniLight3D in the "night_lights" group) at night.
 @export var night_light_energy := 3.0
+## Give the player's bike a little headlight at night (and a faint glow on
+## the kid), so you can see where you're going on a dark street.
+@export var bike_light := true
 
 ## The time of day right now, in hours (0-24).
 var time := 14.5
@@ -50,8 +61,10 @@ const DAY_END := 20.0
 var _sun: DirectionalLight3D
 var _season: Node
 var _env_base := {}  # Environment -> its daytime values
+var _sky_base := {}  # ProceduralSkyMaterial -> its daytime colors
 var _glow := []  # [material, daytime emission energy]
 var _scanned := false
+var _bike_lights: Array[Light3D] = []
 
 
 func _ready() -> void:
@@ -140,6 +153,13 @@ func _apply() -> void:
 			continue
 		mat.emission_energy_multiplier = lerpf(entry[1], maxf(entry[1], bulb_glow), night)
 	ChristmasLights.set_night(night)
+	for i in range(_bike_lights.size() - 1, -1, -1):
+		var bl := _bike_lights[i]
+		if not is_instance_valid(bl):
+			_bike_lights.remove_at(i)
+			continue
+		bl.light_energy = float(bl.get_meta("night_energy")) * night
+		bl.visible = night > 0.01
 	for light in get_tree().get_nodes_in_group("night_lights"):
 		if light is Light3D:
 			light.light_energy = float(light.get_meta("night_energy", night_light_energy)) * night
@@ -155,25 +175,74 @@ func _dim(env: Environment, day: float) -> void:
 			"ambient": env.ambient_light_energy,
 			"fog": env.fog_light_energy,
 			"exposure": env.tonemap_exposure,
+			"fog_color": env.fog_light_color,
 		}
 	var base: Dictionary = _env_base[env]
 	var k := lerpf(night_sky, 1.0, day)
 	env.background_energy_multiplier = base.bg * k
-	env.ambient_light_energy = base.ambient * lerpf(night_sky * 1.6, 1.0, day)
+	env.ambient_light_energy = base.ambient * lerpf(night_sky, 1.0, day)
 	env.fog_light_energy = base.fog * k
-	# Open the "eyes" up a little at night, so it's dark but still easy to see
-	env.tonemap_exposure = base.exposure * lerpf(1.15, 1.0, day)
+	env.fog_light_color = night_fog.lerp(base.fog_color, day)
+	env.tonemap_exposure = base.exposure
+	# Turn the sky from daytime grey/blue to a deep night blue
+	var sky_mat := env.sky.sky_material if env.sky != null else null
+	if sky_mat is ProceduralSkyMaterial:
+		if not _sky_base.has(sky_mat):
+			_sky_base[sky_mat] = [sky_mat.sky_top_color, sky_mat.sky_horizon_color,
+				sky_mat.ground_horizon_color, sky_mat.ground_bottom_color]
+		var sb: Array = _sky_base[sky_mat]
+		var dusk := smoothstep(0.0, 0.6, day)
+		sky_mat.sky_top_color = night_sky_top.lerp(sb[0], dusk)
+		sky_mat.sky_horizon_color = night_sky_horizon.lerp(sb[1], dusk)
+		sky_mat.ground_horizon_color = night_sky_horizon.lerp(sb[2], dusk)
+		sky_mat.ground_bottom_color = night_sky_top.lerp(sb[3], dusk)
 
 
 func _scan(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		_add_glow(mi)
+	for b in root.find_children("*", "BikePlayer", true, false):
+		_add_bike_light(b)
 
 
 func _on_node_added(node: Node) -> void:
 	if node is MeshInstance3D:
 		_add_glow.call_deferred(node)
+	elif node is BikePlayer:
+		_add_bike_light.call_deferred(node)
 
+
+# A headlight on the handlebars (it leans with the bike) and a soft glow
+# around the kid. Added while playing, so the bike scene itself isn't changed.
+func _add_bike_light(bike: Node) -> void:
+	if not bike_light or not is_instance_valid(bike) or bike.has_meta("night_lights_added"):
+		return
+	var mount: Node = bike.get_node_or_null("Lean/Visual")
+	if mount == null:
+		mount = bike
+	var head := SpotLight3D.new()
+	head.name = "NightHeadlight"
+	head.light_color = Color(1.0, 0.95, 0.82)
+	head.spot_range = 16.0
+	head.spot_angle = 28.0
+	head.spot_attenuation = 0.8
+	head.position = Vector3(0, 1.0, -0.7)
+	head.rotation = Vector3(deg_to_rad(-9.0), 0, 0)
+	head.set_meta("night_energy", 3.0)
+	mount.add_child(head)
+	var glow := OmniLight3D.new()
+	glow.name = "NightGlow"
+	glow.light_color = Color(0.75, 0.8, 1.0)
+	glow.omni_range = 3.0
+	glow.position = Vector3(0, 2.2, 0.6)
+	glow.set_meta("night_energy", 0.35)
+	mount.add_child(glow)
+	for l: Light3D in [head, glow]:
+		l.shadow_enabled = false
+		l.light_energy = 0.0
+		l.visible = false
+		_bike_lights.append(l)
+	bike.set_meta("night_lights_added", true)
 
 func _add_glow(mi: MeshInstance3D) -> void:
 	if not is_instance_valid(mi) or mi.mesh == null:
