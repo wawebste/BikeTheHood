@@ -224,7 +224,7 @@ def flower_bed_dusty_miller(m):
 
 # --- More street trees ---------------------------------------------------------------------
 
-@model("tree_street_oak_bare", G, "Street tree that has dropped half its leaves: taller and thinner, more branches showing, smaller leaf clumps.")
+@model("tree_street_oak_bare", G, "Street tree that has dropped half its leaves: taller, wide spreading branches showing, smaller leaf clumps.")
 def tree_street_oak_bare(m):
     p = m.root
     r = m.rand
@@ -235,8 +235,8 @@ def tree_street_oak_bare(m):
     tips = []
     for i in range(6):
         a = i * math.pi / 3 + r.uniform(-0.3, 0.3)
-        lean = r.uniform(22, 38)
-        length = r.uniform(2.6, 3.6)
+        lean = r.uniform(42, 56)
+        length = r.uniform(3.6, 4.4)
         base_z = trunk_h - r.uniform(0.2, 2.0)
         p.cylinder((0, 0, 0), 0.1, length, "StreetOakBark", segments=5, radius_top=0.035,
                    xf=at(0, 0, base_z, rz=math.degrees(a)) @ at(rx=-lean))
@@ -251,13 +251,13 @@ def tree_street_oak_bare(m):
     for i, (x, y, z) in enumerate(tips):
         if i % 3 == 2:
             continue  # leave some branches bare
-        p.ball((x, y, z + 0.4), r.uniform(1.1, 1.5), CANOPY[(i + 3) % len(CANOPY)],
+        p.ball((x, y, z + 0.4), r.uniform(1.4, 1.8), CANOPY[(i + 3) % len(CANOPY)],
                scale=(1, 1, 0.7), detail=1)
     for i in range(7):
         a = r.uniform(0, 2 * math.pi)
-        dist = r.uniform(0.5, 2.2)
+        dist = r.uniform(0.8, 3.4)
         p.ball((math.cos(a) * dist, math.sin(a) * dist, trunk_h + r.uniform(1.8, 3.4)),
-               r.uniform(1.0, 1.4), CANOPY[i % len(CANOPY)], scale=(1, 1, 0.7), detail=1)
+               r.uniform(1.2, 1.6), CANOPY[i % len(CANOPY)], scale=(1, 1, 0.7), detail=1)
     return m
 
 
