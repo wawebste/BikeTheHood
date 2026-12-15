@@ -35,6 +35,18 @@ extends Node3D
 		if is_inside_tree():
 			_dress_streets()
 
+## Concrete joining driveways and walks to the sidewalk, and grass banks
+## softening their edges: strips made by the YardDresser. Each strip is
+## [kind, number of cross-sections, points across, then x y z of every
+## point, one cross-section after another].
+@export_storage var paving := PackedFloat32Array():
+	set(value):
+		paving = value
+		if is_inside_tree() and _paving_mesh != null:
+			_build_paving.call_deferred()
+
+enum Paving { CONCRETE, GRASS }
+
 const GRASS_SHADER := preload("res://shaders/ground_grass.gdshader")
 const PAVEMENT_SHADER := preload("res://shaders/pavement.gdshader")
 ## Street surface material -> [blotches, speckle, speckle size, stains].
@@ -52,6 +64,7 @@ var _grass_color := Color.BLACK
 var _strip_material: ShaderMaterial
 var _paved := {}  # material name -> ShaderMaterial
 var _check := 0.0
+var _paving_mesh: MeshInstance3D
 
 
 func _ready() -> void:
@@ -158,6 +171,7 @@ func _dress_streets() -> void:
 				elif current != null and (current == _strip_material or current in _paved.values()):
 					mi.set_surface_override_material(s, null)
 	_season_kind = -1
+	_build_paving()
 
 
 func _meshes(n: Node) -> Array:
@@ -192,3 +206,107 @@ func _shader_for(base: Material) -> Material:
 			_paved[mat_name] = mat
 		return _paved[mat_name]
 	return null
+
+
+# --- Paving strips ------------------------------------------------------------
+
+func clear_paving() -> void:
+	paving = PackedFloat32Array()
+
+
+## Adds a strip: `rows` is an Array of PackedVector3Array, one per
+## cross-section, each going across the strip from one edge to the other.
+func add_paving(kind: Paving, rows: Array) -> void:
+	var across: int = (rows[0] as PackedVector3Array).size()
+	var add := PackedFloat32Array([float(kind), float(rows.size()), float(across)])
+	for row: PackedVector3Array in rows:
+		for p in row:
+			add.append_array(PackedFloat32Array([p.x, p.y, p.z]))
+	var all := paving
+	all.append_array(add)
+	paving = all
+
+
+## Builds one mesh for all the strips: a concrete surface (with sides that
+## reach down into the ground, so no gap shows on a slope) and a grass one.
+func _build_paving() -> void:
+	if _paving_mesh != null and is_instance_valid(_paving_mesh):
+		_paving_mesh.queue_free()
+	_paving_mesh = null
+	if paving.is_empty():
+		return
+	var tools := [SurfaceTool.new(), SurfaceTool.new()]
+	var used := [false, false]
+	for st: SurfaceTool in tools:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var k := 0
+	while k + 3 <= paving.size():
+		var kind := int(paving[k])
+		var n := int(paving[k + 1])
+		var m := int(paving[k + 2])
+		k += 3
+		var rows := []
+		for i in n:
+			var row := PackedVector3Array()
+			for j in m:
+				row.append(Vector3(paving[k], paving[k + 1], paving[k + 2]))
+				k += 3
+			rows.append(row)
+		var st: SurfaceTool = tools[kind]
+		used[kind] = true
+		for i in n - 1:
+			var r0: PackedVector3Array = rows[i]
+			var r1: PackedVector3Array = rows[i + 1]
+			for j in m - 1:
+				_quad(st, r0[j], r0[j + 1], r1[j + 1], r1[j], true)
+			if kind == Paving.CONCRETE:
+				var down := Vector3.DOWN * 0.35
+				_quad(st, r0[0] + down, r0[0], r1[0], r1[0] + down, false)
+				_quad(st, r0[m - 1], r0[m - 1] + down, r1[m - 1] + down, r1[m - 1], false)
+	var mesh := ArrayMesh.new()
+	var mats := [_concrete_material(), _grass_material()]
+	for i in 2:
+		if not used[i]:
+			continue
+		var st: SurfaceTool = tools[i]
+		st.generate_normals()
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[i])
+	_paving_mesh = MeshInstance3D.new()
+	_paving_mesh.name = "Paving"
+	_paving_mesh.mesh = mesh
+	_paving_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_paving_mesh, false, Node.INTERNAL_MODE_FRONT)
+	_paving_mesh.global_transform = Transform3D.IDENTITY
+
+
+## A quad a-b-c-d (two triangles). A top faces up whichever way it was
+## given; a side is drawn from both sides.
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, top: bool) -> void:
+	# Godot draws the side where a triangle's corners go clockwise.
+	var up := (c - a).cross(b - a).y > 0.0
+	if top:
+		for p in ([a, b, c, a, c, d] if up else [a, c, b, a, d, c]):
+			st.add_vertex(p)
+	else:
+		for p in [a, b, c, a, c, d, a, c, b, a, d, c]:
+			st.add_vertex(p)
+
+
+func _concrete_material() -> Material:
+	var base := StandardMaterial3D.new()
+	base.resource_name = "Concrete"
+	base.albedo_color = Color(0.64, 0.62, 0.59)
+	base.roughness = 0.85
+	# The same worn look as the sidewalk next to it.
+	var mat := _shader_for(base) if ground_detail else null
+	return mat if mat != null else base
+
+
+func _grass_material() -> Material:
+	var base := StandardMaterial3D.new()
+	base.resource_name = STRIP
+	var mat := _shader_for(base)
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("base_color", _terrain_grass())
+	return mat

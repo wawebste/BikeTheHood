@@ -132,6 +132,7 @@ func _make_node() -> void:
 	for c in life.get_children():
 		life.remove_child(c)
 		c.free()
+	life.clear_paving()
 
 
 func _scatter(prop: String) -> PropScatter:
@@ -574,64 +575,70 @@ func _line_near(p: Vector3):
 
 
 ## Lays concrete from a driveway or walk (rect in the house's space) out to
-## the sidewalk, sloping with the yard.
+## the sidewalk: one smooth strip that starts level with the driveway, hugs
+## the yard (sloping both ways with it) and meets the sidewalk flush. Grass
+## banks soften the edges where the house's driveway or walk sits up above
+## the lawn.
 func _join_to_sidewalk(house: Node3D, flat: Transform3D, r: AABB) -> void:
-	if net == null:
+	if net == null or terrain == null:
 		return
 	var xc := r.get_center().x
-	var w := r.size.x - 0.1
-	var z0 := r.end.z - 0.05
+	var half := r.size.x * 0.5 - 0.03
+	var z0 := r.end.z - 0.08
+	var top := house.global_position.y + r.end.y
+	# The model's own driveway or walk: soften its sides with grass banks.
+	var front: float = _house_info[house.scene_file_path].front
+	for sx: float in [-1.0, 1.0]:
+		var bank := []
+		var z := maxf(r.position.z, front - 0.5)
+		while z <= r.end.z + 0.001:
+			var inner := flat * Vector3(xc + sx * (half + 0.02), 0.0, z)
+			var outer := flat * Vector3(xc + sx * (half + 0.65), 0.0, z)
+			inner.y = top - 0.01
+			outer.y = terrain.height_at(outer) - 0.03
+			bank.append(PackedVector3Array([inner, outer]))
+			z += 0.5
+		if bank.size() >= 2:
+			life.add_paving(YardLife.Paving.GRASS, bank)
 	var start := flat * Vector3(xc, 0.0, z0)
 	if _d(start) < WALK:
 		return
-	var z := z0
+	# Find where the middle reaches the sidewalk.
+	var end_z := z0
 	var hit := false
-	while z < z0 + 14.0:
-		z += 0.25
-		if _d(flat * Vector3(xc, 0.0, z)) < WALK - 0.15:
+	while end_z < z0 + 14.0:
+		end_z += 0.1
+		if _d(flat * Vector3(xc, 0.0, end_z)) < WALK - 0.08:
 			hit = true
 			break
 	if not hit:
 		return
-	var length := z - z0
-	if length < 0.3:
-		return
-	# Pieces about a meter long that follow the yard down (or up) to the
-	# sidewalk: it starts level with the driveway and ends level with the sidewalk.
-	# Each piece is also tipped sideways to lie on a yard that slopes across.
-	var pieces := maxi(1, ceili(length / 1.0))
-	var heights := PackedFloat32Array()
-	var rolls := PackedFloat32Array()
-	var side := w * 0.45
-	for i in pieces + 1:
-		var zi := z0 + length * i / pieces
-		var p := flat * Vector3(xc, 0.0, zi)
-		var h: float
-		var roll := 0.0
-		if i == 0:
-			h = house.global_position.y + r.end.y
-		elif i == pieces or _d(p) < WALK + 0.6 or terrain == null:
-			h = net.surface_height_at(p)
-		else:
-			var hl := terrain.height_at(flat * Vector3(xc - side, 0.0, zi))
-			var hr := terrain.height_at(flat * Vector3(xc + side, 0.0, zi))
-			h = (hl + hr + terrain.height_at(p)) / 3.0 + 0.04
-			roll = atan2(hr - hl, side * 2.0)
-		heights.append(h)
-		rolls.append(roll)
-	for i in pieces:
-		var za := z0 + length * i / pieces
-		var zb := z0 + length * (i + 1) / pieces
-		var mid := (flat * Vector3(xc, 0.0, za) + flat * Vector3(xc, 0.0, zb)) * 0.5
-		var seg := zb - za
-		var pitch := atan2(heights[i] - heights[i + 1], seg)
-		var roll := (rolls[i] + rolls[i + 1]) * 0.5
-		var size := Vector3(w / cos(roll), 1.0, seg / cos(pitch) + 0.06)
-		var basis := Basis(Vector3.UP, house.global_rotation.y) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll) * Basis.from_scale(size)
-		var top := (heights[i] + heights[i + 1]) * 0.5
-		_put("concrete_slab", Transform3D(basis, Vector3(mid.x, top - 0.15 + 0.004, mid.z)))
+	var length := end_z - z0
+	# Points every half meter or so, along and across, so the ground never
+	# pokes up through the middle.
+	var steps := maxi(2, ceili(length / 0.5))
+	var across := maxi(2, ceili(half * 2.0 / 0.5) + 1)
+	var rows := []
+	for i in steps + 1:
+		var t := float(i) / steps
+		var z := z0 + length * t
+		var along := length * t
+		var row := PackedVector3Array()
+		for j in across:
+			var p := flat * Vector3(xc - half + half * 2.0 * j / (across - 1), 0.0, z)
+			var walk_h := net.surface_height_at(p) + 0.003
+			var h := terrain.height_at(p) + 0.04
+			# Ease in from the driveway and out onto the sidewalk.
+			h = lerpf(top, h, smoothstep(0.0, 1.2, along))
+			h = lerpf(h, walk_h, smoothstep(length - 1.0, length, along))
+			if _d(p) < WALK:
+				h = walk_h
+			p.y = h
+			row.append(p)
+		rows.append(row)
+	life.add_paving(YardLife.Paving.CONCRETE, rows)
 	var center := flat * Vector3(xc, 0.0, z0 + length * 0.5)
-	_used.append([Vector2(center.x, center.z), minf(w, length) * 0.5])
+	_used.append([Vector2(center.x, center.z), minf(half * 2.0, length) * 0.5])
 
 
 func _paved(info: Dictionary, local: Vector3, margin: float) -> bool:
