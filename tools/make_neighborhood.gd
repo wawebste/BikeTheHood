@@ -72,6 +72,7 @@ func _build() -> void:
 	_people()
 	_traffic()
 	_player()
+	_yard_life()
 	_save()
 	print("Neighborhood built in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 
@@ -942,6 +943,16 @@ func _player() -> void:
 		# The bike faces -Z.
 		bike.global_transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), p)
 		return null)
+
+
+# --- Lived-in yards ------------------------------------------------------------------
+
+## Mulch, flower beds, fall leaves, kids' bikes and toys, chalk drawings.
+## Uses its own random numbers, so the rest of the neighborhood is the same
+## with or without it.
+func _yard_life() -> void:
+	var life := YardDresser.dress(level)
+	level.move_child(life, level.get_node("BikePlayer").get_index())
 
 
 # --- Saving -------------------------------------------------------------------------

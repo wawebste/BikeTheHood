@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/foundation_bed_small.glb" id="1_0jpa0"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wxy2w"]
+size = Vector3(2.01897, 0.843175, 1.25821)
+
+[node name="foundation_bed_small" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_0jpa0")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.00948548, 0.421587, 0.0108959)
+shape = SubResource("BoxShape3D_wxy2w")

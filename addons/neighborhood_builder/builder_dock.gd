@@ -11,6 +11,7 @@ signal new_level_requested(level_name: String)
 signal make_props_requested
 signal add_terrain_requested
 signal rebuild_streets_requested
+signal dress_yards_requested
 
 enum Mode { OFF, PLACE, PAINT, ERASE, RAISE, LOWER, SMOOTH, FLATTEN, STREET }
 
@@ -236,6 +237,11 @@ func _build_ui() -> void:
 	rebuild_btn.tooltip_text = "Builds the streets again (they rebuild by themselves a moment after you change one, unless Auto Rebuild is off on the Streets node)."
 	rebuild_btn.pressed.connect(func(): rebuild_streets_requested.emit())
 	_box.add_child(rebuild_btn)
+	var dress_btn := Button.new()
+	dress_btn.text = "Dress the yards"
+	dress_btn.tooltip_text = "Fills in the little things that make it look lived in: mulch around trees, flower beds and bushes, fall leaves along the curbs, and kids' bikes, toys and chalk drawings. Press it again after moving houses or streets (it replaces what it made last time)."
+	dress_btn.pressed.connect(func(): dress_yards_requested.emit())
+	_box.add_child(dress_btn)
 
 	_box.add_child(HSeparator.new())
 

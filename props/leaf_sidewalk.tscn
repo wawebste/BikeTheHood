@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/leaf_sidewalk.glb" id="1_pjtbl"]
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="1_qsrig"]
+
+[node name="leaf_sidewalk" type="Node3D"]
+script = ExtResource("1_qsrig")
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_pjtbl")]

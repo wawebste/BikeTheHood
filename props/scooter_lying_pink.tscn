@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/scooter_lying_pink.glb" id="1_8xpcj"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_5tedq"]
+size = Vector3(0.771242, 0.561786, 0.74)
+
+[node name="scooter_lying_pink" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_8xpcj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13326, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.381983, 0.280893, 0)
+shape = SubResource("BoxShape3D_5tedq")

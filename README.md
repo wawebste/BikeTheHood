@@ -252,6 +252,32 @@ down hills, meet other streets and end in a cul-de-sac.
 The bike rides on the streets themselves: curbs are low bumps you can roll
 up, not walls.
 
+### Lived-in yards
+
+Click **Dress the yards** in the Builder panel (under Streets) and it fills
+in the little things that make a street look lived in, based on where the
+streets, houses and trees are:
+
+* mulch around the street trees and most yard trees,
+* flower beds along the front of houses, bushes, hostas, ferns and fall mums,
+* concrete joining driveways and front walks to the sidewalk,
+* fall leaves in the gutters, over the grass strips and on the sidewalks
+  (fall only; the lawns get loose leaves too),
+* at about half the houses (most of them near where the bike starts), the
+  things kids leave out: bikes dropped in the grass or on a kickstand, a
+  scooter, a wagon, a trike, balls, a skateboard, and chalk drawings on the
+  driveway or the sidewalk (hidden under the snow in winter).
+
+It all goes in one **YardLife** node, in cheap batches. Press the button
+again after moving houses or streets: it replaces what it made last time.
+Every piece is also a normal prop in the palette (Plants and Props) if you
+want to place one by hand. The YardLife node also gives the grass, the grass
+strip and the pavement their texture (patchy grass, worn asphalt); untick
+**Ground Detail** on it for the old flat colors.
+
+To dress the default neighborhood again from the command line:
+`godot --headless -s tools/dress_yards.gd`.
+
 ### Road tiles (the old grid roads)
 
 * Roads always snap to the 16 m road grid, so they line up.

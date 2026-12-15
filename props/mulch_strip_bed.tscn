@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/no_shadow.gd" id="1_2rfm5"]
+[ext_resource type="PackedScene" path="res://assets/mulch_strip_bed.glb" id="1_g41i3"]
+
+[node name="mulch_strip_bed" type="Node3D"]
+script = ExtResource("1_2rfm5")
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_g41i3")]

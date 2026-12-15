@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/skateboard.glb" id="1_oricw"]
+
+[node name="skateboard" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_oricw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.86265e-09, 0)

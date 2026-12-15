@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/trike_bigwheel.glb" id="1_4gr3w"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_l45p6"]
+size = Vector3(0.57, 0.577321, 1.04)
+
+[node name="trike_bigwheel" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_4gr3w")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28866, 0.12)
+shape = SubResource("BoxShape3D_l45p6")

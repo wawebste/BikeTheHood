@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/fern_clump.glb" id="1_dbpuw"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oq5wa"]
+size = Vector3(1.35586, 0.411669, 1.35407)
+
+[node name="fern_clump" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_dbpuw")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.01924e-05, 0.205834, -5.30481e-05)
+shape = SubResource("BoxShape3D_oq5wa")

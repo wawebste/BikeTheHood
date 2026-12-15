@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/ornamental_grass.glb" id="1_76ens"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_va60q"]
+size = Vector3(0.962374, 0.966787, 0.961558)
+
+[node name="ornamental_grass" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_76ens")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.103791, 0.483394, -0.0711439)
+shape = SubResource("BoxShape3D_va60q")

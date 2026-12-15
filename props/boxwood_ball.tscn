@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/boxwood_ball.glb" id="1_1p6fq"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oonuw"]
+size = Vector3(0.627698, 0.594, 0.66)
+
+[node name="boxwood_ball" type="StaticBody3D"]
+metadata/builder_category = "Plants"
+
+[node name="Model" parent="." instance=ExtResource("1_1p6fq")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.297, 0)
+shape = SubResource("BoxShape3D_oonuw")
