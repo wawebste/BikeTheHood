@@ -5,6 +5,12 @@ extends Node
 ## and a rider who pedals, keeps their hands on the grips, leans into turns,
 ## stands up on level pedals when coasting and squashes on landing.
 ##
+## To feel alive the kid also: stands up and rocks the bike when pushing off
+## or climbing, tips their feet on the pedals, sways a little late in turns
+## and lurches forward on hard stops, looks where they're steering, puts a
+## foot down when the bike stops (and looks around while waiting), and their
+## backpack bounces.
+##
 ## It needs no skeleton or animation clips. When the game starts it finds the
 ## bike parts in the model by name and wraps each one in a pivot node placed
 ## at the part's real center (the wheel axles, the steering tube). That works
@@ -50,6 +56,32 @@ extends Node
 ## How much the whole bike squashes on a hard landing (0 = none).
 @export_range(0.0, 1.0) var bike_squash: float = 0.6
 
+@export_group("Lifelike")
+## Below this speed (m/s) with no pedaling, the kid puts a foot down.
+@export var stop_speed: float = 0.6
+## How far the bike tips toward the foot on the ground.
+@export var stop_lean_degrees: float = 9.0
+## How far out from the bike the foot goes down (meters).
+@export var stop_foot_out: float = 0.36
+## How far the kid stands up off the seat when pushing hard (from a stop or uphill).
+@export var sprint_stand_height: float = 0.06
+## How far the bike rocks from side to side under a standing kid.
+@export var sprint_rock_degrees: float = 8.0
+## Extra side-to-side body sway when standing and pushing.
+@export var sprint_sway_degrees: float = 7.0
+## How far the toes tip down at the bottom of the pedal stroke.
+@export var ankle_degrees: float = 22.0
+## How far the kid looks into a turn, compared to the handlebars (0 = not at all).
+@export_range(0.0, 1.5) var head_look: float = 0.9
+## How much the head stays level when the body leans (0 = not at all, 1 = fully).
+@export_range(0.0, 1.0) var head_level: float = 0.6
+## How far the body lurches forward when braking (radians per m/s^2).
+@export var brake_lurch: float = 0.02
+## How springy the body is: lower = looser, more lag in turns.
+@export var body_stiffness: float = 110.0
+## How quickly the body settles (lower = more wobble).
+@export var body_damping: float = 11.0
+
 @export_group("Tricks")
 ## How high the front wheel comes up in a wheelie.
 @export var wheelie_degrees: float = 26.0
@@ -92,6 +124,32 @@ var _slope_pitch: float = 0.0
 var _wheelie_pitch: float = 0.0
 var _stand: float = 0.0
 var _landing_dust: CPUParticles3D
+
+# Lifelike extras
+var _last_speed: float = 0.0
+var _accel: float = 0.0  # smoothed forward acceleration, m/s^2
+var _sprint: float = 0.0  # 0 to 1: standing and pushing hard
+var _body_roll: float = 0.0  # body spring (rig space, radians)
+var _body_roll_v: float = 0.0
+var _body_pitch: float = 0.0
+var _body_pitch_v: float = 0.0
+var _stop: float = 0.0  # 0 to 1: foot going down to the ground
+var _stop_timer: float = 0.0
+var _plant_leg: int = -1
+var _plant_side: float = 1.0  # which side the foot goes down, in the Lean node's space
+var _plant_world: Vector3  # where on the ground the foot goes
+var _stop_lean: float = 0.0
+var _look: float = 0.0  # head yaw while looking around at a stop
+var _look_target: float = 0.0
+var _look_timer: float = 0.0
+var _last_body_y: float = 0.0
+var _pack_pitch: float = 0.0
+var _pack_pitch_v: float = 0.0
+var _pack_roll: float = 0.0
+var _pack_roll_v: float = 0.0
+var _last_sway: float = 0.0
+var _last_body_vy: float = 0.0
+var _last_sway_v: float = 0.0
 
 var _skid_yaw: float = 0.0
 var _skid_side: float = 1.0
@@ -213,7 +271,12 @@ func _process(delta: float) -> void:
 		_skid_side = -signf(bike.steer_input) if absf(bike.steer_input) > 0.1 else _skid_side
 	var target_yaw: float = _skid_side * deg_to_rad(skid_slide_degrees) * speed_frac if bike.skidding else 0.0
 	_skid_yaw = lerpf(_skid_yaw, target_yaw, clampf(5.0 * delta, 0.0, 1.0))
-	var tilt := Basis.from_euler(Vector3(_pitch + _slope_pitch + _wheelie_pitch, _skid_yaw, _lean))
+	# Stopped: tip toward the foot on the ground. Pushing hard standing up:
+	# the bike rocks under the kid, opposite to the way the body sways.
+	_update_stop(delta, speed, on_floor)
+	_stop_lean = -_plant_side * deg_to_rad(stop_lean_degrees) * smoothstep(0.0, 1.0, _stop)
+	var rock: float = -sin(_pedal_phase) * deg_to_rad(sprint_rock_degrees) * _sprint * _pedal_effort
+	var tilt := Basis.from_euler(Vector3(_pitch + _slope_pitch + _wheelie_pitch, _skid_yaw, _lean + _stop_lean + rock))
 	# Squash the whole bike a little on a hard landing, cartoon style.
 	var squish: float = clampf(_squash / maxf(landing_squash, 0.001), -1.0, 1.0) * 0.12 * bike_squash
 	var squash_scale := Basis.from_scale(Vector3(1.0 - squish * 0.4, 1.0 + squish, 1.0 - squish * 0.4))
@@ -230,17 +293,34 @@ func _process(delta: float) -> void:
 func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: bool) -> void:
 	if _rider == null:
 		return
+	# Forward acceleration, smoothed: the body lurches forward on hard stops.
+	if delta > 0.0:
+		var raw_accel: float = (speed - _last_speed) / delta
+		_accel = lerpf(_accel, raw_accel, clampf(8.0 * delta, 0.0, 1.0))
+	_last_speed = speed
+
 	# The pedals only go around while pedaling. Coasting keeps the feet still.
 	var pedaling: float = bike.pedal_input if on_floor and not bike.crashed else 0.0
 	_pedal_effort = lerpf(_pedal_effort, pedaling, clampf(6.0 * delta, 0.0, 1.0))
 	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * TAU, 4.0)
+	# Standing up and pushing turns the cranks a little quicker for the speed.
+	cadence *= 1.0 + 0.25 * _sprint
 	_pedal_phase = fposmod(_pedal_phase + pedaling * cadence * delta, TAU)
+
+	# Pushing off from a stop or climbing a hill: stand up and stomp.
+	var pushing: bool = pedaling > 0.3 and bike.wheelie < 0.1 and (absf(speed) < _sprint_below_speed() or bike.slope_angle > 0.06)
+	_sprint = lerpf(_sprint, 1.0 if pushing else 0.0, clampf(4.0 * delta, 0.0, 1.0))
 
 	# Coasting, hopping or doing a wheelie: stop pedaling with the feet level
 	# and stand up off the seat.
 	var standing: bool = (bike.coasting or bike.hopping or not on_floor) and bike.wheelie < 0.5 and pedaling <= 0.0
 	_stand = lerpf(_stand, 1.0 if standing else 0.0, clampf(5.0 * delta, 0.0, 1.0))
-	if pedaling <= 0.0 and (standing or bike.wheelie > 0.0):
+	if pedaling <= 0.0 and _plant_leg >= 0:
+		# Foot down: bring the other pedal up and forward, ready to push off.
+		var ready: float = _rider.crank_for_foot(1 - _plant_leg, deg_to_rad(35.0))
+		var to_ready: float = wrapf(ready - _pedal_phase, -PI, PI)
+		_pedal_phase = fposmod(_pedal_phase + to_ready * clampf(5.0 * delta, 0.0, 1.0), TAU)
+	elif pedaling <= 0.0 and (standing or bike.wheelie > 0.0):
 		var level: float = _rider.level_crank_angle()
 		var to_level: float = wrapf(level - _pedal_phase, -PI * 0.5, PI * 0.5)
 		_pedal_phase = fposmod(_pedal_phase + to_level * clampf(6.0 * delta, 0.0, 1.0), TAU)
@@ -252,33 +332,144 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 		_squash_speed -= clampf(-_fall_speed / 8.0, 0.2, 1.0) * landing_squash * 30.0
 		_fall_speed = 0.0
 	_was_on_floor = on_floor
-	# Small steps keep the stiff spring steady even when a frame takes long.
+
+	# Where the body wants to lean: into turns, and forward when braking.
+	var rider_lean: float = (_lean / maxf(deg_to_rad(max_lean_degrees), 0.01)) * deg_to_rad(rider_extra_lean_degrees)
+	var lurch: float = clampf(-_accel * brake_lurch, -0.08, 0.3) if on_floor else 0.0
+
+	# Small steps keep the stiff springs steady even when a frame takes long.
 	var left: float = minf(delta, 0.25)
 	while left > 0.0:
 		var step: float = minf(left, 1.0 / 120.0)
 		_squash_speed += (-_squash * 260.0 - _squash_speed * 18.0) * step
 		_squash += _squash_speed * step
+		# The body follows the lean and the lurch a little late, and overshoots
+		# a touch before settling, like a real kid's weight shifting.
+		_body_roll_v += (body_stiffness * (rider_lean - _body_roll) - body_damping * _body_roll_v) * step
+		_body_roll += _body_roll_v * step
+		_body_pitch_v += (body_stiffness * (lurch - _body_pitch) - body_damping * _body_pitch_v) * step
+		_body_pitch += _body_pitch_v * step
 		left -= step
 
 	# Two bobs per pedal turn (one per foot), and a sway from side to side.
-	var bob: float = absf(sin(_pedal_phase)) * pedal_bob_height * _pedal_effort
-	var sway: float = sin(_pedal_phase) * deg_to_rad(pedal_sway_degrees) * _pedal_effort
-	var rider_lean: float = (_lean / maxf(deg_to_rad(max_lean_degrees), 0.01)) * deg_to_rad(rider_extra_lean_degrees)
+	# Standing up to push makes both bigger.
+	var bob: float = absf(sin(_pedal_phase)) * (pedal_bob_height + 0.02 * _sprint) * _pedal_effort
+	var sway_amount: float = deg_to_rad(pedal_sway_degrees + sprint_sway_degrees * _sprint)
+	var sway: float = sin(_pedal_phase) * sway_amount * _pedal_effort
+	# The bike rocks the other way under a standing kid (see _process); lean
+	# the body back against it so the head stays over the bike.
+	var rock: float = sin(_pedal_phase) * deg_to_rad(sprint_rock_degrees) * _sprint * _pedal_effort
 	var tuck: float = speed_frac * deg_to_rad(rider_tuck_degrees) * (1.0 - 0.5 * _stand)
+	tuck += deg_to_rad(12.0) * _sprint + _body_pitch
 	# Lean back to hold the front wheel up in a wheelie.
 	tuck -= ease(bike.wheelie, -1.8) * deg_to_rad(wheelie_lean_back_degrees)
-	var stand_up: float = _stand * coast_stand_height
+	var stand_up: float = maxf(_stand * coast_stand_height, _sprint * sprint_stand_height)
+
+	# Foot down: slide off the seat toward that foot and stay upright while
+	# the bike tips. Breathe a little while waiting.
+	var stop_k: float = smoothstep(0.0, 1.0, _stop)
+	var stop_shift := Vector3.ZERO
+	var plant_target := Vector3.ZERO
+	if _plant_leg >= 0:
+		var hip: Vector3 = _rider.hip_position(_plant_leg)
+		var side_x: float = signf(hip.x - _rider.body_pivot().x)
+		stop_shift = Vector3(side_x * 0.07, -0.09, 0.04) * stop_k
+		stop_shift.y += sin(Time.get_ticks_msec() * 0.0022) * 0.004 * stop_k
+		plant_target = _bike_root.global_transform.affine_inverse() * _plant_world
+	_rider.set_foot_plant(_plant_leg, plant_target, stop_k)
 
 	# The body moves around its pivot on the seat.
 	var pivot: Vector3 = _rider.body_pivot()
 	# The model faces +Z, so leaning toward the bike's left is a negative Z turn here.
-	var turn := Basis.from_euler(Vector3(tuck, 0.0, -(sway + rider_lean)))
-	var body_delta := Transform3D(Basis.IDENTITY, pivot + Vector3(0.0, bob + _squash + stand_up, 0.0)) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+	# The Lean node is turned around from the model, so its tilts flip sign here.
+	var body_roll: float = -(sway + _body_roll) - rock + _stop_lean * 0.85
+	var turn := Basis.from_euler(Vector3(tuck, 0.0, body_roll))
+	var lift: float = bob + _squash + stand_up
+	var body_delta := Transform3D(Basis.IDENTITY, pivot + stop_shift + Vector3(0.0, lift, 0.0)) * Transform3D(turn, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
 
 	var bars_delta := Transform3D.IDENTITY
 	if _steer_pivot:
 		bars_delta = _bars_transform() * _steer_rest.affine_inverse()
-	_rider.update(body_delta, _pedal_phase, bars_delta)
+
+	# The head looks where the bike is going and stays fairly level while the
+	# body and bike lean. Stopped, the kid glances around.
+	_look_timer -= delta
+	if _look_timer <= 0.0:
+		_look_timer = randf_range(1.2, 3.0)
+		_look_target = [-0.7, -0.3, 0.0, 0.0, 0.25, 0.6].pick_random() if _stop > 0.9 else 0.0
+	if _stop < 0.5:
+		_look_target = 0.0
+	_look = lerpf(_look, _look_target, clampf(4.0 * delta, 0.0, 1.0))
+	var world_roll: float = body_roll - (_lean + _stop_lean - rock)
+	var head_yaw: float = _steer * head_look + _look
+	var head_pitch: float = -tuck * 0.7 - _slope_pitch * 0.3
+	var head_turn := Basis.from_euler(Vector3(head_pitch, head_yaw, -world_roll * head_level))
+
+	# The backpack swings out when the body bounces or speeds up, and from
+	# side to side with the sway, then settles back against the kid's back.
+	var dt: float = maxf(delta, 0.001)
+	var vy: float = (lift - _last_body_y) / dt
+	var vroll: float = (world_roll - _last_sway) / dt
+	var ay: float = (vy - _last_body_vy) / dt
+	var aroll: float = (vroll - _last_sway_v) / dt
+	_last_body_y = lift
+	_last_body_vy = vy
+	_last_sway = world_roll
+	_last_sway_v = vroll
+	var pitch_push: float = clampf(absf(ay) * 0.15 + _accel * 1.5, -20.0, 40.0)
+	var roll_push: float = clampf(-aroll * 1.0, -20.0, 20.0)
+	left = minf(delta, 0.25)
+	while left > 0.0:
+		var step: float = minf(left, 1.0 / 120.0)
+		_pack_pitch_v += (pitch_push - 180.0 * _pack_pitch - 9.0 * _pack_pitch_v) * step
+		_pack_pitch += _pack_pitch_v * step
+		_pack_roll_v += (roll_push - 180.0 * _pack_roll - 9.0 * _pack_roll_v) * step
+		_pack_roll += _pack_roll_v * step
+		left -= step
+	# It can swing out from the back (positive), but only a little into it.
+	var pack_out: float = _pack_pitch if _pack_pitch > 0.0 else _pack_pitch * 0.2
+	var pack_swing := Basis.from_euler(Vector3(clampf(pack_out, -0.05, 0.5), 0.0, clampf(_pack_roll, -0.3, 0.3)))
+
+	_rider.update(body_delta, _pedal_phase, bars_delta, deg_to_rad(ankle_degrees) * maxf(_pedal_effort, 0.3), head_turn, pack_swing)
+
+
+## Below this speed, pushing the pedals makes the kid stand up and stomp.
+func _sprint_below_speed() -> float:
+	return bike.max_speed * 0.4
+
+
+## Decides when to put a foot down: stopped on the ground and not pedaling.
+## Picks the lower foot, and finds the ground beside the bike for it.
+func _update_stop(delta: float, speed: float, on_floor: bool) -> void:
+	if _rider == null or not _rider.legs_ok:
+		return
+	var stopped: bool = on_floor and not bike.crashed and absf(speed) < stop_speed and bike.pedal_input <= 0.0 and bike.wheelie < 0.1
+	_stop_timer = _stop_timer + delta if stopped else 0.0
+	var want: bool = _stop_timer > 0.15
+	if want and _plant_leg < 0:
+		_plant_leg = _rider.lower_leg(_pedal_phase)
+		var frame: Transform3D = lean_node.get_parent().global_transform
+		var hip_world: Vector3 = _bike_root.global_transform * _rider.hip_position(_plant_leg)
+		_plant_side = signf((frame.affine_inverse() * hip_world).x)
+		if _plant_side == 0.0:
+			_plant_side = 1.0
+	if _plant_leg >= 0:
+		# Where the foot goes: out to the side, just ahead of the crank,
+		# on whatever ground is there.
+		var frame: Transform3D = lean_node.get_parent().global_transform
+		var crank_world: Vector3 = _bike_root.global_transform * _rider.foot_on_pedal(_plant_leg, _pedal_phase)
+		var crank_local: Vector3 = frame.affine_inverse() * crank_world
+		var spot: Vector3 = frame * Vector3(_plant_side * stop_foot_out, 0.0, crank_local.z)
+		var query := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.6, spot + Vector3.DOWN * 0.6)
+		query.exclude = [bike.get_rid()]
+		var hit := bike.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit:
+			spot = hit.position
+		# Sneakers have some thickness: put the sole on the ground, not the middle.
+		_plant_world = spot + Vector3.UP * 0.03
+		_stop = move_toward(_stop, 1.0 if want else 0.0, delta * (2.8 if want else 6.0))
+		if _stop <= 0.0 and not want:
+			_plant_leg = -1
 
 
 func _on_hopped() -> void:
