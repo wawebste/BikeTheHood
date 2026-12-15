@@ -47,7 +47,7 @@ var bike_color: int = 0
 var helmet_color: int = 0
 var mohawk: bool = true
 var wind: bool = true
-## 0 is summer, 1 is autumn (same numbers as Season.Kind).
+## Same numbers as Season.Kind: 0 summer, 1 autumn, 2 spring, 3 winter.
 var season: int = 1
 ## 0 to 1.
 var volume: float = 0.8
@@ -128,7 +128,7 @@ func set_wind(on: bool) -> void:
 
 
 func set_season(value: int) -> void:
-	season = clampi(value, 0, 1)
+	season = value if Season.NAMES.has(value) else Season.Kind.AUTUMN
 	for node in get_tree().root.find_children("*", "Node", true, false):
 		if node is Season:
 			node.season = season
@@ -182,7 +182,7 @@ func save() -> void:
 	cfg.set_value("player", "helmet_color", HELMET_COLORS[helmet_color][0])
 	cfg.set_value("player", "mohawk", mohawk)
 	cfg.set_value("world", "wind", wind)
-	cfg.set_value("world", "season", "summer" if season == 0 else "autumn")
+	cfg.set_value("world", "season", Season.NAMES[season].to_lower())
 	cfg.set_value("sound", "volume", volume)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.save(SETTINGS_PATH)
@@ -196,7 +196,11 @@ func _load() -> void:
 	helmet_color = _find_color(HELMET_COLORS, cfg.get_value("player", "helmet_color", ""), 0)
 	mohawk = bool(cfg.get_value("player", "mohawk", true))
 	wind = bool(cfg.get_value("world", "wind", true))
-	season = 0 if cfg.get_value("world", "season", "autumn") == "summer" else 1
+	season = Season.Kind.AUTUMN
+	var saved := str(cfg.get_value("world", "season", "autumn"))
+	for kind in Season.NAMES:
+		if Season.NAMES[kind].to_lower() == saved:
+			season = kind
 	volume = clampf(float(cfg.get_value("sound", "volume", 0.8)), 0.0, 1.0)
 	fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 
