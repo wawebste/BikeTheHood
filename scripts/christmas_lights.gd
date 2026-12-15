@@ -20,8 +20,8 @@ extends Node3D
 ## white, red and green, and rainbow. Some steady, some twinkle, some chase.
 ## Pick a Style in the Inspector to choose one by hand.
 ##
-## The lights turn on at dusk with the DayNight node. The "Christmas Lights"
-## switch on the Season node turns them all off (for the rest of the year).
+## The lights turn on at dusk with the DayNight node. They only show in
+## winter: the Season node hides them in every other season.
 
 enum Style { SURPRISE, CLASSIC, WARM_WHITE, ICICLES, CANDY_CANE, BLUE_AND_WHITE, RED_AND_GREEN, RAINBOW }
 
@@ -132,8 +132,8 @@ const STYLES := {
 
 const BULB_SHADER := preload("res://shaders/christmas_bulb.gdshader")
 
-## On or off for every house (the Season node's switch sets this).
-static var shown := true
+## On or off for every house (the Season node sets this: on in winter only).
+static var shown := false
 static var _night := 0.0
 static var _bulb_mesh: SphereMesh
 

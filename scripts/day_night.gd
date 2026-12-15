@@ -127,9 +127,8 @@ func _apply() -> void:
 		var day_color := Color(1, 0.93, 0.82)
 		var day_energy := 0.9
 		if _season != null:
-			var autumn: bool = _season.season == 1
-			day_color = _season.autumn_sun_color if autumn else _season.summer_sun_color
-			day_energy = _season.autumn_sun_energy if autumn else _season.summer_sun_energy
+			day_color = _season.sun_color()
+			day_energy = _season.sun_energy()
 		# Warmer and dimmer near sunrise and sunset
 		var low := 1.0 - smoothstep(0.0, 20.0, h)
 		var sun_color := day_color.lerp(Color(1.0, 0.62, 0.38), low * 0.8)

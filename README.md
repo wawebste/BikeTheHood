@@ -85,9 +85,11 @@ The game's look comes from a photo of kids biking on a tree-lined street in
 the fall, made low-poly and storybook. Read `docs/style_guide.md` for the
 colors, light and shapes.
 
-Every level has a **Season** node. Click it and pick **Autumn** or
-**Summer** in the Inspector. The sky, sun, grass and tree leaves change to
-match, in the editor and in the game.
+Every level has a **Season** node. Click it and pick **Spring**, **Summer**,
+**Autumn** or **Winter** in the Inspector (in the game, pick it in Settings).
+The sky, sun, grass and tree leaves change to match, in the editor and in the
+game. Winter brings snow and bare trees, and the Christmas lights only show
+in winter.
 
 ## The neighborhood
 
