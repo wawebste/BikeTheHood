@@ -14,7 +14,11 @@ extends Path3D
 ## parking lane and two 3.7 m lanes), a curb, a 1.3 m grass strip and a
 ## 1.55 m sidewalk on each side.
 
-enum End { OPEN, CUL_DE_SAC }
+## OPEN: a plain end (right for an end that joins another street).
+## CUL_DE_SAC: a round turnaround. PAVING_STOPS: the street isn't finished
+## yet, so the road, curbs and sidewalks stop in a straight line (carry it
+## on with a DirtRoad).
+enum End { OPEN, CUL_DE_SAC, PAVING_STOPS }
 
 ## What the start of the street (its first point) looks like. OPEN is
 ## right for an end that joins another street.

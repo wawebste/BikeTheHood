@@ -2,7 +2,8 @@ extends SceneTree
 ## Builds the default neighborhood, scenes/neighborhood.tscn: winding
 ## streets over real hills, cul-de-sacs, houses, street trees, a park with
 ## a pond and playground, a skate park, BMX jumps, the corner store, the
-## school, woods all around the edge, and the neighbors, kids and pets.
+## school, woods all around the edge, the neighbors, kids and pets, and
+## Hardhat Hollow: the new part east of the woods that is still being built.
 ##
 ## Run it from the project folder (it overwrites the level!):
 ##     godot --headless -s tools/make_neighborhood.gd
@@ -20,6 +21,13 @@ const HALF := 300.0
 const PLAY := 232.0
 ## Invisible walls keep the bike in, this far from the middle.
 const WALL := 262.0
+## The ground reaches farther east (to here), for Hardhat Hollow, the
+## construction site past the woods.
+const EAST := 470.0
+## The construction site's houses and props stay inside this.
+const SITE := Rect2(240.0, -95.0, 172.0, 150.0)
+## The east wall.
+const WALL_EAST := EAST - 38.0
 
 const WALK := StreetNetwork.WALK
 const ROAD := StreetNetwork.ROAD
@@ -44,6 +52,10 @@ var yards: Array = []
 var street_trees: Array[Vector3] = []
 
 
+## Hardhat Hollow, the construction site.
+var site: ConstructionSite
+
+
 var _done := false
 
 
@@ -64,6 +76,7 @@ func _build() -> void:
 	_places()
 	_houses()
 	net.carve_again()
+	_construction_site()
 	_settle_everything()
 	_street_details()
 	_yard_trees()
@@ -134,20 +147,21 @@ static func natural_height(x: float, z: float) -> float:
 	h += _bump(x, z, 95.0, -70.0, -4.5, 38.0)     # the park dips down to the pond
 	h += _bump(x, z, -40.0, 90.0, 3.5, 45.0)      # a gentle bump in the south
 	# The woods around the edge rise up into hills.
-	var edge := HALF - maxf(absf(x), absf(z))
+	var edge := minf(minf(x + HALF, EAST - x), HALF - absf(z))
 	if edge < 75.0:
 		h += pow(75.0 - edge, 2.0) * 0.0045
 	return h
 
 
 func _make_ground() -> void:
-	terrain.position = Vector3.ZERO
-	terrain.cells = Vector2i(300, 300)
+	# 770 x 600 m: from 300 m west of the middle to EAST.
+	terrain.cells = Vector2i(int((EAST + HALF) / 2.0), 300)
 	terrain.cell_size = 2.0
+	terrain.position = Vector3((EAST - HALF) * 0.5, 0.0, 0.0)
 	var w := terrain.cells.x + 1
 	var h := PackedFloat32Array()
 	h.resize(w * (terrain.cells.y + 1))
-	var g := terrain.grid_origin()
+	var g := terrain.grid_origin() + Vector2(terrain.position.x, terrain.position.z)
 	for z in terrain.cells.y + 1:
 		for x in w:
 			h[z * w + x] = natural_height(g.x + x * 2.0, g.y + z * 2.0)
@@ -542,6 +556,16 @@ func _houses() -> void:
 	print("houses: ", groups["Houses"].get_child_count())
 
 
+# --- Hardhat Hollow, the construction site ------------------------------------------
+
+## The new part past the woods east of Acorn Loop (see ConstructionSite).
+func _construction_site() -> void:
+	site = ConstructionSite.new()
+	site.build(level, taken)
+	taken = site.taken
+	yards = yards.filter(func(y): return is_instance_valid(y[2]))
+
+
 # --- After the ground changed ------------------------------------------------------
 
 ## Puts everything back on the ground after the yards were flattened.
@@ -769,19 +793,18 @@ func _woods() -> void:
 		sc.draw_distance = 340.0
 	var count := 0
 	var x := -HALF + 4.0
-	while x < HALF - 4.0:
+	while x < EAST - 4.0:
 		var z := -HALF + 4.0
 		while z < HALF - 4.0:
 			var p := Vector3(x + rng.randf_range(-4.5, 4.5), 0, z + rng.randf_range(-4.5, 4.5))
-			var edge := HALF - maxf(absf(p.x), absf(p.z))
+			var inside := _inside_play(p)
 			z += 11.0
 			# Thick woods at the edge, thinning out toward the houses.
-			var inner := HALF - PLAY
-			if edge > inner + 14.0:
+			if inside > 14.0:
 				continue
-			if edge > inner and rng.randf() < (edge - inner) / 14.0:
+			if inside > 0.0 and rng.randf() < inside / 14.0:
 				continue
-			if _d(p) < WALK + 4.0:
+			if _d(p) < WALK + 4.0 or site.near_dirt_road(p, 4.0):
 				continue
 			var blocked := false
 			for t in taken:
@@ -799,18 +822,28 @@ func _woods() -> void:
 	print("woods trees: ", count)
 
 
+## How far inside the places you can ride a point is (meters; below 0 is
+## out in the woods): the old neighborhood or the construction site.
+static func _inside_play(p: Vector3) -> float:
+	var old := minf(PLAY - absf(p.x), PLAY - absf(p.z))
+	var site := minf(minf(p.x - SITE.position.x, SITE.end.x - p.x), minf(p.z - SITE.position.y, SITE.end.y - p.z))
+	return maxf(old, site)
+
+
 func _walls() -> void:
 	var body := StaticBody3D.new()
 	body.name = "EdgeWalls"
 	level.add_child(body)
 	body.owner = level
+	var mid_x := (WALL_EAST - WALL) * 0.5
+	var long := WALL_EAST + WALL + 2.0
 	for i in 4:
 		var col := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(WALL * 2.0 + 2.0, 80.0, 2.0)
+		box.size = Vector3(long if i < 2 else WALL * 2.0 + 2.0, 80.0, 2.0)
 		col.shape = box
-		var dir: Vector3 = [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][i]
-		col.position = dir * (WALL + 1.0) + Vector3.UP * 20.0
+		col.position = [Vector3(mid_x, 0, -WALL - 1.0), Vector3(mid_x, 0, WALL + 1.0),
+			Vector3(-WALL - 1.0, 0, 0), Vector3(WALL_EAST + 1.0, 0, 0)][i] + Vector3.UP * 20.0
 		if i >= 2:
 			col.rotation.y = PI * 0.5
 		body.add_child(col)

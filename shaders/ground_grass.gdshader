@@ -54,9 +54,13 @@ void vertex() {
 
 void fragment() {
 	vec3 col = use_vertex_color ? to_linear(COLOR.rgb) : base_color.rgb;
+	// The Terrain puts how grassy the ground is in the alpha (0 = bare dirt,
+	// like the construction site).
+	float grassy = use_vertex_color ? COLOR.a : 1.0;
 	vec2 p = world_pos.xz;
 	// How many meters one pixel covers here: fine detail fades out with distance.
 	float px = length(fwidth(p));
+	vec3 dirt = col;
 
 	// Big soft patches: a little drier (yellower) in places, a little lusher in others.
 	float big = vnoise(p / 13.0) * 0.65 + vnoise(p / 5.3 + 17.0) * 0.35;
@@ -73,11 +77,23 @@ void fragment() {
 	float near = 1.0 - smoothstep(0.02, 0.08, px);
 	col *= 1.0 + (grain - 0.5) * 0.22 * variation * near;
 
+	// Bare dirt: lumpy light and dark patches, little clods and stones,
+	// and tire tracks from the trucks, instead of grass.
+	if (grassy < 0.999) {
+		float lumps = vnoise(p / 3.1 + 5.0) * 0.6 + vnoise(p / 0.8 + 9.0) * 0.4;
+		vec3 d = dirt * (0.82 + 0.36 * lumps);
+		float clod = smoothstep(0.74, 0.8, vnoise(p * 3.3 + 2.0));
+		d = mix(d, dirt * 0.62, clod * near * 0.8);
+		float stone = smoothstep(0.82, 0.86, vnoise(p * 6.1 + 31.0));
+		d = mix(d, vec3(0.32, 0.31, 0.29), stone * near * 0.7);
+		col = mix(d, col, grassy);
+	}
+
 	// Fallen leaves: at most one leaf per little square, at a random spot,
 	// turned a random way. More in some places (where the wind left them).
 	if (fallen_leaves > 0.001) {
 		float patchy = smoothstep(0.2, 0.85, vnoise(p / 6.0 + 3.0));
-		float density = clamp(fallen_leaves * (0.25 + 1.1 * patchy), 0.0, 0.95);
+		float density = clamp(fallen_leaves * (0.25 + 1.1 * patchy), 0.0, 0.95) * (0.25 + 0.75 * grassy);
 		float cell = 0.24;
 		vec2 g = p / cell;
 		vec2 id = floor(g);

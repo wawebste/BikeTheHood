@@ -46,6 +46,7 @@ var _random_pick: CheckBox
 var _brush: SpinBox
 var _strength: SpinBox
 var _culdesac: CheckBox
+var _unfinished: CheckBox
 var _status: Label
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
@@ -232,6 +233,10 @@ func _build_ui() -> void:
 	_culdesac.tooltip_text = "A street you draw ends in a round turnaround, unless you finish it on another street."
 	_culdesac.button_pressed = true
 	_box.add_child(_culdesac)
+	_unfinished = CheckBox.new()
+	_unfinished.text = "...or the paving stops (still being built)"
+	_unfinished.tooltip_text = "A street you draw stops in a straight line where the paving isn't finished, and a dirt road (gravel, curbs, no asphalt yet) carries on from it. Drag the dirt road's points to move it. Wins over the cul-de-sac box."
+	_box.add_child(_unfinished)
 	var rebuild_btn := Button.new()
 	rebuild_btn.text = "Rebuild streets"
 	rebuild_btn.tooltip_text = "Builds the streets again (they rebuild by themselves a moment after you change one, unless Auto Rebuild is off on the Streets node)."
@@ -323,6 +328,10 @@ func snap_step() -> float:
 
 func end_in_culdesac() -> bool:
 	return _culdesac.button_pressed
+
+
+func end_unfinished() -> bool:
+	return _unfinished.button_pressed
 
 
 func paint_spacing() -> float:
