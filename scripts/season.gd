@@ -125,6 +125,8 @@ const SUMMER := {
 # turn into snow drifts. Leafy trees go bare (see BARE), or brown if
 # bare_trees_in_winter is off.
 const SNOW := Color(0.88, 0.9, 0.94)
+## Bare dirt on the construction site (Terrain.bare_color).
+const BARE_DIRT := Color(0.55, 0.40, 0.26)
 const SNOW_SHADE := Color(0.76, 0.8, 0.88)
 const DEAD_LEAF := Color(0.5, 0.36, 0.22)
 const DEAD_LEAF_DARK := Color(0.4, 0.29, 0.19)
@@ -256,6 +258,8 @@ func _apply_look() -> void:
 	for terrain in scope.find_children("*", "", true, false):
 		if terrain is Terrain:
 			terrain.grass_color = grass()
+			# Bare dirt (the construction site) is muddy brown, or mostly snowed over.
+			terrain.bare_color = BARE_DIRT.lerp(SNOW, 0.7) if season == Kind.WINTER else BARE_DIRT
 
 
 func _apply_all() -> void:

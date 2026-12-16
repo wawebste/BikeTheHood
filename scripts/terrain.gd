@@ -37,6 +37,18 @@ const GROUND_SHADER := preload("res://shaders/ground_grass.gdshader")
 		dirt_color = value
 		_queue_rebuild(false)
 
+## Color of bare dirt: building sites, dirt roads and dug-up yards (see
+## `bare`). sRGB, like the other colors here.
+@export var bare_color := Color(0.55, 0.40, 0.26):
+	set(value):
+		bare_color = value
+		_queue_rebuild(false)
+
+## How bare (dug up, no grass) each grid point is, 0-255, packed small.
+## Use get_bare()/set_bare(); the construction site's dirt roads and lots
+## paint it.
+@export_storage var bare_data := PackedByteArray()
+
 ## One height per grid point, row by row. Edit with the Builder tools.
 @export_storage var heights := PackedFloat32Array():
 	set(value):
@@ -48,6 +60,8 @@ var _collision: CollisionShape3D
 var _material: ShaderMaterial
 var _rebuild_queued := false
 var _collision_queued := false
+var _bare := PackedByteArray()
+var _bare_loaded := false
 
 
 func _ready() -> void:
@@ -107,6 +121,61 @@ func height_at(world_pos: Vector3) -> float:
 	else:
 		h = h00 + fz * (h01 - h00) + fx * (h11 - h01)
 	return origin.y + h
+
+
+## How bare each grid point is (0 grass, 255 bare dirt), one per height,
+## or an empty array when nothing is bare. Change it and pass it back to
+## set_bare().
+func get_bare() -> PackedByteArray:
+	if not _bare_loaded:
+		_bare_loaded = true
+		_bare = PackedByteArray()
+		if not bare_data.is_empty():
+			_bare = bare_data.decompress(heights.size(), FileAccess.COMPRESSION_DEFLATE)
+	if _bare.size() != heights.size() and not _bare.is_empty():
+		_bare = PackedByteArray()
+	return _bare.duplicate()
+
+
+func set_bare(values: PackedByteArray) -> void:
+	_bare = values.duplicate()
+	_bare_loaded = true
+	var any := false
+	for v in _bare:
+		if v > 0:
+			any = true
+			break
+	bare_data = _bare.compress(FileAccess.COMPRESSION_DEFLATE) if any else PackedByteArray()
+	_queue_rebuild(false)
+
+
+## Makes the ground bare dirt in a box (a building lot): `half` is the
+## half-size, fading back to grass over `margin` meters, a little ragged.
+func paint_bare_area(center: Vector3, yaw: float, half: Vector2, margin: float, amount := 1.0) -> void:
+	var b := get_bare()
+	if b.size() != heights.size():
+		b.resize(heights.size())
+	var origin := _origin()
+	var g := grid_origin()
+	var reach := half.length() + margin
+	var x0 := maxi(0, floori((center.x - reach - origin.x - g.x) / cell_size))
+	var x1 := mini(cells.x, ceili((center.x + reach - origin.x - g.x) / cell_size))
+	var z0 := maxi(0, floori((center.z - reach - origin.z - g.y) / cell_size))
+	var z1 := mini(cells.y, ceili((center.z + reach - origin.z - g.y) / cell_size))
+	var inv := Basis(Vector3.UP, yaw).inverse()
+	var w := points_x()
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var wx := origin.x + g.x + x * cell_size
+			var wz := origin.z + g.y + z * cell_size
+			var local := inv * Vector3(wx - center.x, 0.0, wz - center.z)
+			var outside := Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.z) - half.y, 0.0)).length()
+			# Ragged edge: a little noise so it isn't a perfect box.
+			outside += (sin(wx * 0.9 + wz * 0.4) + sin(wz * 1.3 - wx * 0.7)) * 0.6
+			var v := clampf(1.0 - outside / maxf(margin, 0.01), 0.0, 1.0) * amount
+			var i := z * w + x
+			b[i] = maxi(b[i], int(v * 255.0))
+	set_bare(b)
 
 
 ## Where a ray (from the camera) first touches the ground, or null.
@@ -266,6 +335,7 @@ func rebuild(with_collision: bool = true) -> void:
 	var d := points_z()
 	var g := grid_origin()
 	var count := w * d
+	var bare := get_bare()
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -282,7 +352,15 @@ func rebuild(with_collision: bool = true) -> void:
 				_h(heights, x, z - 1) - _h(heights, x, z + 1)).normalized()
 			normals[i] = n
 			var steep := clampf((1.0 - n.y - 0.06) * 8.0, 0.0, 1.0)
-			colors[i] = grass_color.lerp(dirt_color, steep)
+			var c := grass_color.lerp(dirt_color, steep)
+			# Alpha says how grassy it is (the ground shader leaves the grass
+			# patterns off bare dirt).
+			c.a = 1.0
+			if bare.size() == count and bare[i] > 0:
+				var b := bare[i] / 255.0
+				c = c.lerp(bare_color, b)
+				c.a = 1.0 - b
+			colors[i] = c
 	var indices := PackedInt32Array()
 	indices.resize(cells.x * cells.y * 6)
 	var k := 0

@@ -73,7 +73,7 @@ uses this).
 | `assets/` | The original `.glb` models exported from Blender. |
 | `props/` | One ready-to-use scene per model. **Build levels from these, not from `assets/`.** |
 | `scenes/` | Levels and the player. `neighborhood.tscn` is the default neighborhood (with its built streets in `neighborhood_streets.res`), `test_street.tscn` the older grid street, `levels/` holds the ones you make. |
-| `tools/` | `make_neighborhood.gd` builds the default neighborhood; `blender/` makes the models. |
+| `tools/` | `make_neighborhood.gd` builds the default neighborhood; `add_hardhat_hollow.gd` adds the construction site to one; `blender/` makes the models. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
 | `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
@@ -113,6 +113,18 @@ over the hills.
   parked cars, stop signs, leaves along the curbs and leaf piles to ride
   through, plus the neighbors, kids on bikes and scooters, pets and
   squirrels.
+
+* **Hardhat Hollow**, past the woods east of Acorn Loop, is still being
+  built. Hardhat Lane is paved as far as the trees, then the paving stops
+  and it carries on as a dirt road (gravel and curbs down on the first
+  stretch, then plain dirt) with a dirt loop, **Cement Circle**. Houses stand
+  at every stage: staked-out lots, a hole being dug with the excavator,
+  a bare foundation, wood stud walls, walls with roof trusses, and wrapped
+  up with the windows in. There are dirt piles to jump, a big concrete pipe
+  to ride through, the builder's office and porta-potties, cones, a
+  ROAD CLOSED barricade at the end, a bulldozer, a dump truck and a cement
+  mixer. You can ride right into the house frames through the front door
+  or the garage.
 
 It was made by `tools/make_neighborhood.gd`
 (`godot --headless -s tools/make_neighborhood.gd`), which always makes the
@@ -277,6 +289,26 @@ strip and the pavement their texture (patchy grass, worn asphalt); untick
 
 To dress the default neighborhood again from the command line:
 `godot --headless -s tools/dress_yards.gd`.
+
+### Building sites
+
+The **Construction** group in the palette has the house frames (four
+stages), dirt and gravel piles, concrete pipes, lumber, cones, barrels,
+barricades, safety fence, the office, porta-potty, dumpster, lot stakes and
+signs, and the machines. They go under a **Construction** node.
+
+* Tick **...or the paving stops (still being built)** under Streets before
+  drawing a street: it ends in a straight line instead of a cul-de-sac, and
+  a **DirtRoad** carries on from it. A dirt road scrapes the ground flat and
+  bare as it goes. Drag its points to move it; set **Gravel Length** and
+  **Curb Length** on it for how far the gravel and curbs are done.
+* Any street can stop like this: set its **Finish End** (or Start End) to
+  **Paving Stops**.
+* The ground has a **Bare Color** for dug-up dirt (it gets snowy in winter).
+
+`tools/add_hardhat_hollow.gd` adds Hardhat Hollow to a neighborhood that
+doesn't have it yet, keeping everything else where it is
+(`godot --headless -s tools/add_hardhat_hollow.gd`).
 
 ### Road tiles (the old grid roads)
 

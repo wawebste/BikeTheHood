@@ -15,6 +15,7 @@ const ROAD_GRID_SCRIPT := "res://scripts/road_grid.gd"
 const TERRAIN_SCRIPT := "res://scripts/terrain.gd"
 const STREET_SCRIPT := "res://scripts/streets/street.gd"
 const STREET_NETWORK_SCRIPT := "res://scripts/streets/street_network.gd"
+const DIRT_ROAD_SCRIPT := "res://scripts/construction/dirt_road.gd"
 ## A street that starts or ends this close (m) to another one joins it.
 const JOIN_DISTANCE := 9.0
 const TEMPLATE_SCENE := "res://scenes/neighborhood_template.tscn"
@@ -851,7 +852,10 @@ func _finish_street() -> void:
 	if joined != last:
 		_draw_points[-1] = joined
 	_update_drawing_curve()
-	if joined == last and dock.end_in_culdesac():
+	var unfinished: bool = joined == last and dock.end_unfinished()
+	if unfinished:
+		st.set("finish_end", 2)  # Street.End.PAVING_STOPS
+	elif joined == last and dock.end_in_culdesac():
 		st.set("finish_end", 1)
 	net.remove_child(st)
 	net.set("auto_rebuild", true)
@@ -868,6 +872,43 @@ func _finish_street() -> void:
 	var sel := EditorInterface.get_selection()
 	sel.clear()
 	sel.add_node(st)
+	if unfinished:
+		var dirt := _carry_on_in_dirt(root, net, st)
+		if dirt:
+			sel.clear()
+			sel.add_node(dirt)
+			dock.set_status("The paving stops here; a dirt road carries on. Drag its points to move it (the ground is dug up as it goes).")
+
+
+## A dirt road on from an unfinished street's end, 60 m straight on (under
+## the Construction node). The ground it scrapes can't be undone.
+func _carry_on_in_dirt(root: Node3D, net: Node, st: Node) -> Node3D:
+	var pts: PackedVector3Array = st.centerline(3.0)
+	if pts.size() < 2:
+		return null
+	var end := pts[-1]
+	var dir := Vector3(end.x - pts[-2].x, 0.0, end.z - pts[-2].z).normalized()
+	var group := _group_node(root, "Construction", true)
+	var road := Path3D.new()
+	road.set_script(load(DIRT_ROAD_SCRIPT))
+	road.name = "DirtRoad"
+	var c := Curve3D.new()
+	c.bake_interval = 1.0
+	var inv := group.global_transform.affine_inverse()
+	for k in [-4.0, 28.0, 60.0]:
+		c.add_point(inv * (end + dir * k), -dir * 10.0, dir * 10.0)
+	road.curve = c
+	road.set("gravel_length", 30.0)
+	road.set("curb_length", 20.0)
+	group.add_child(road, true)
+	road.owner = root
+	var terrain := Placement.find_terrain(root)
+	if terrain:
+		var keep := func(x: float, z: float) -> bool: return net.distance_at(Vector3(x, 0.0, z)) < 8.5
+		road.grade(terrain, net.road_height_at(end - dir * 4.0), NAN, keep)
+		net.keep_ground_changes()
+		road.build_meshes()
+	return road
 	dock.set_status("Street drawn. Drag its points to bend it; pick it to make an end a cul-de-sac in the Inspector.")
 
 

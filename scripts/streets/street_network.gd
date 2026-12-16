@@ -271,9 +271,17 @@ func grade_yards_near(world: Vector3, radius: float) -> void:
 		return
 	ensure_field()
 	HouseLots.grade(_level(), terrain, self, world, radius)
-	if bake != null and bake.carved_heights.size() == terrain.heights.size():
-		# The yards aren't hill changes: keep the hills "before the streets"
-		# the same, so the streets don't move.
+	keep_ground_changes()
+
+
+## Remembers ground changed since the streets were built (yards, the
+## construction site's dirt roads) as part of the hills, so the next street
+## build keeps it and the streets don't move.
+func keep_ground_changes() -> void:
+	var terrain := _find_terrain()
+	if terrain == null or bake == null:
+		return
+	if bake.carved_heights.size() == terrain.heights.size():
 		var now: PackedFloat32Array = terrain.heights
 		var nat := bake.natural_heights
 		for i in now.size():
@@ -357,7 +365,13 @@ func _profile(st: Street, terrain: Terrain, natural: PackedFloat32Array) -> Dict
 		bulbs.append(_bulb(st, pts, 0))
 	if st.finish_end == Street.End.CUL_DE_SAC:
 		bulbs.append(_bulb(st, pts, n - 1))
-	return {"street": st, "pts": pts, "s": s, "bulbs": bulbs}
+	# Unfinished ends: nothing past a straight line across the street.
+	var cuts := []
+	if st.start_end == Street.End.PAVING_STOPS:
+		cuts.append([pts[0], Vector3(pts[0].x - pts[1].x, 0.0, pts[0].z - pts[1].z).normalized()])
+	if st.finish_end == Street.End.PAVING_STOPS:
+		cuts.append([pts[n - 1], Vector3(pts[n - 1].x - pts[n - 2].x, 0.0, pts[n - 1].z - pts[n - 2].z).normalized()])
+	return {"street": st, "pts": pts, "s": s, "bulbs": bulbs, "cuts": cuts}
 
 
 func _bulb(st: Street, pts: PackedVector3Array, i: int) -> Dictionary:
@@ -485,6 +499,7 @@ func _stamp_line(line: Dictionary, reach: float) -> void:
 	var hk := PackedFloat32Array()
 	hk.resize(lw * ld)
 	var reach2 := reach * reach
+	var cuts: Array = line.get("cuts", [])
 	for i in pts.size() - 1:
 		var a := pts[i]
 		var b := pts[i + 1]
@@ -501,6 +516,8 @@ func _stamp_line(line: Dictionary, reach: float) -> void:
 			var row := (z - z0) * lw - x0
 			for x in range(sx0, sx1 + 1):
 				var px := _ox + x * RES
+				if not cuts.is_empty() and _past_cut(cuts, px, pz):
+					continue
 				var t := clampf(((px - a.x) * abx + (pz - a.z) * abz) / len2, 0.0, 1.0)
 				var dx := px - a.x - abx * t
 				var dz := pz - a.z - abz * t
@@ -552,6 +569,16 @@ func _stamp_line(line: Dictionary, reach: float) -> void:
 			var w := clampf(0.5 + 0.5 * (dg - dk) / CORNER, 0.0, 1.0)
 			_D[gi] = lerpf(dg, dk, w) - CORNER * w * (1.0 - w)
 			_H[gi] = lerpf(_H[gi], hk[j], w)
+
+
+## True if a point is past an unfinished end of a street.
+static func _past_cut(cuts: Array, px: float, pz: float) -> bool:
+	for c in cuts:
+		var e: Vector3 = c[0]
+		var d: Vector3 = c[1]
+		if (px - e.x) * d.x + (pz - e.z) * d.z > 0.0:
+			return true
+	return false
 
 
 static func _smin(a: float, b: float, k: float) -> float:
