@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/hay_bale_pumpkins.glb" id="1_f2iyt"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mfafs"]
+size = Vector3(1.04013, 0.77078, 0.816466)
+
+[node name="hay_bale_pumpkins" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_f2iyt")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0200673, 0.38539, 0.148233)
+shape = SubResource("BoxShape3D_mfafs")

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/tulip_row.glb" id="1_o1kxm"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_0sikx"]
+size = Vector3(2.14312, 0.539614, 0.36)
+
+[node name="tulip_row" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_o1kxm")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.00366151, 0.269807, 0)
+shape = SubResource("BoxShape3D_0sikx")

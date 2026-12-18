@@ -257,3 +257,29 @@ driving cars make them 1.3× bigger like the houses.
 
 If you remake a car, its `props/<name>.tscn` collision box may need the
 same delete-and-re-add as other models (see above).
+
+## Seasonal decorations (`seasonal.py`)
+
+Decorations the yard dresser (`scripts/yard_life/season_decor.gd`) puts out
+for each season. Sizes are real; the dresser places them a little bigger
+(1.1 to 1.3×) to match the storybook houses. Parts whose material name has
+`Glow` in it (`PumpkinGlow`) light up at night when placed in a batch.
+
+| Model | Size (m) | Season | Notes |
+| --- | --- | --- | --- |
+| `pumpkin_big` | 0.5 | Autumn | One big ribbed pumpkin. |
+| `pumpkin_small` | 0.45 wide | Autumn | A pie pumpkin and a little white one, for step ends. |
+| `pumpkin_trio` | 0.9 wide | Autumn | Orange, white and green-striped pumpkins and a gourd. |
+| `pumpkin_stack` | 0.9 tall | Autumn | Three stacked pumpkins. |
+| `jack_o_lantern` | 0.45 | Autumn | Happy carved face (front is -Y); the face glows at night. |
+| `hay_bale_pumpkins` | 1.0 long | Autumn | Hay bale with pumpkins and gourds. |
+| `corn_stalks` | 2.0 tall | Autumn | Tied bundle of dried corn stalks. |
+| `scarecrow` | 1.7 tall | Autumn | Straw hat, plaid shirt, overalls. |
+| `wreath_fall` | 0.6 | Autumn | Leaf wreath for a front door (front is -Y). |
+| `inflatable_santa` | 2.4 tall | Winter | Waving, with tethers and a fan. |
+| `inflatable_snowman` | 2.2 tall | Winter | Top hat, scarf, carrot nose. |
+| `inflatable_gingerbread` | 2.0 tall | Winter | Icing trim and gumdrop buttons. |
+| `tulip_row` | 2.1 long | Spring | Clumps of tulips in a soil strip. |
+| `daffodil_clump` | 0.5 | Spring | Yellow daffodils. |
+| `spring_flower_bed` | 3.0 x 1.0 | Spring | Tulips, daffodils, hyacinths and pansies. Back edge is +Y. |
+| `spring_pots` | 0.9 wide | Spring | Clay and blue pots of pansies and tulips. |

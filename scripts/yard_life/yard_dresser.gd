@@ -12,7 +12,10 @@ extends RefCounted
 ## * fall leaves in the gutters, over the grass strips and on the sidewalks,
 ## * at some houses, the things kids leave out: bikes dropped in the grass or
 ##   on a kickstand, a scooter, a wagon, a trike, balls, a skateboard, and
-##   chalk drawings on the driveway or the sidewalk.
+##   chalk drawings on the driveway or the sidewalk,
+## * decorations for each season (see season_decor.gd): pumpkins on porches
+##   and steps in the fall, blow-up Santas and snowmen in winter, and tulips
+##   and daffodils around the houses in spring.
 ##
 ## Running it again throws away the old YardLife batches and makes new
 ## ones (the same seed gives the same result for the same level).
@@ -21,6 +24,8 @@ const SEED := 20261215
 const ALL := 15        # every season
 const AUTUMN := 2      # fall only
 const NOT_WINTER := 7  # not under the snow
+const SPRING := 4      # spring only
+const WINTER := 8      # winter only
 const WALK := StreetNetwork.WALK
 const ROAD := StreetNetwork.ROAD
 const RAISE := StreetNetwork.RAISE
@@ -28,7 +33,7 @@ const RAISE := StreetNetwork.RAISE
 const STRIP_MID := (StreetNetwork.CURB + StreetNetwork.STRIP) * 0.5
 const WALK_MID := (StreetNetwork.STRIP + StreetNetwork.WALK) * 0.5
 
-## Prop -> [seasons, draw distance, shadows, batch size].
+## Prop -> [seasons, draw distance, shadows, batch size, (wobble, night glow)].
 const KINDS := {
 	"mulch_ring": [ALL, 110.0, false, 64.0],
 	"mulch_ring_hostas": [ALL, 110.0, false, 64.0],
@@ -64,6 +69,23 @@ const KINDS := {
 	"ball_kick_red": [NOT_WINTER, 60.0, false, 128.0],
 	"ball_soccer": [NOT_WINTER, 60.0, false, 128.0],
 	"chalk_bucket": [NOT_WINTER, 50.0, false, 128.0],
+	# Seasonal decorations (season_decor.gd)
+	"pumpkin_big": [AUTUMN, 90.0, true, 96.0],
+	"pumpkin_small": [AUTUMN, 70.0, false, 96.0],
+	"pumpkin_trio": [AUTUMN, 90.0, true, 96.0],
+	"pumpkin_stack": [AUTUMN, 100.0, true, 96.0],
+	"jack_o_lantern": [AUTUMN, 100.0, true, 96.0],
+	"hay_bale_pumpkins": [AUTUMN, 110.0, true, 96.0],
+	"corn_stalks": [AUTUMN, 110.0, true, 96.0],
+	"scarecrow": [AUTUMN, 130.0, true, 128.0],
+	"wreath_fall": [AUTUMN, 80.0, false, 96.0],
+	"inflatable_santa": [WINTER, 160.0, true, 128.0, 0.07, 0.8],
+	"inflatable_snowman": [WINTER, 160.0, true, 128.0, 0.07, 0.8],
+	"inflatable_gingerbread": [WINTER, 160.0, true, 128.0, 0.07, 0.8],
+	"spring_flower_bed": [SPRING, 100.0, false, 96.0],
+	"tulip_row": [SPRING, 90.0, false, 96.0],
+	"daffodil_clump": [SPRING, 80.0, false, 96.0],
+	"spring_pots": [SPRING, 80.0, true, 96.0],
 }
 
 ## How likely a house is to have kids (and their stuff out front).
@@ -114,6 +136,8 @@ func run(lvl: Node3D) -> YardLife:
 		_dress_house(h[0], h[1])
 	if net != null:
 		_sidewalk_chalk()
+	# Its own dice, so the rest of the yards stay as they were.
+	SeasonDecor.new(self).run()
 	print("YardDresser: ", counts)
 	return life
 
@@ -146,6 +170,9 @@ func _scatter(prop: String) -> PropScatter:
 	sc.draw_distance = k[1]
 	sc.shadows = k[2]
 	sc.batch_size = k[3]
+	if k.size() > 5:
+		sc.wobble = k[4]
+		sc.night_glow = k[5]
 	life.add_child(sc, true)
 	sc.owner = level
 	_scatters[prop] = sc
