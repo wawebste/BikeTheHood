@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/jack_o_lantern.glb" id="1_cxis0"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_o4l8t"]
+size = Vector3(0.462458, 0.452089, 0.525196)
+
+[node name="jack_o_lantern" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_cxis0")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0019584, 0.226044, 0.0278021)
+shape = SubResource("BoxShape3D_o4l8t")

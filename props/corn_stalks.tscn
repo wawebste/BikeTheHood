@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/corn_stalks.glb" id="1_kovpq"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n2b2v"]
+size = Vector3(0.943531, 1.99491, 1.03066)
+
+[node name="corn_stalks" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_kovpq")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0180959, 0.997453, -0.00929123)
+shape = SubResource("BoxShape3D_n2b2v")

@@ -34,6 +34,17 @@ extends Node3D
 	set(value):
 		shadows = value
 		_queue_build()
+## Sways in the wind (meters at the top), like a blow-up yard inflatable.
+@export_range(0.0, 0.5, 0.01) var wobble := 0.0:
+	set(value):
+		wobble = value
+		_queue_build()
+## Glows softly from inside at night (for inflatables). Parts whose material
+## has "Glow" in its name (a jack-o'-lantern's face) always glow at night.
+@export_range(0.0, 2.0, 0.05) var night_glow := 0.0:
+	set(value):
+		night_glow = value
+		_queue_build()
 ## Every copy: its whole transform (basis x, y, z columns, then position),
 ## 12 numbers each.
 @export_storage var spots := PackedFloat32Array():
@@ -43,6 +54,13 @@ extends Node3D
 
 ## Merged meshes, shared by every scatter of the same prop.
 static var _merged := {}
+## Materials that glow at night (see set_night()).
+static var _night_materials: Array[ShaderMaterial] = []
+static var _night := 0.0
+
+const MOVING_SHADER := preload("res://shaders/prop_scatter.gdshader")
+## A carved pumpkin's warm candle glow.
+const CANDLE := Color(1.0, 0.55, 0.16)
 
 var _built: Array[Node] = []
 var _queued := false
@@ -85,6 +103,19 @@ func transform_at(i: int) -> Transform3D:
 		Vector3(spots[k + 9], spots[k + 10], spots[k + 11]))
 
 
+## How dark it is (0 day, 1 night): glowing props light up. DayNight calls this.
+static func set_night(amount: float) -> void:
+	if is_equal_approx(amount, _night):
+		return
+	_night = amount
+	for i in range(_night_materials.size() - 1, -1, -1):
+		var mat := _night_materials[i]
+		if mat == null:
+			_night_materials.remove_at(i)
+		else:
+			mat.set_shader_parameter("night", amount)
+
+
 func _check_season() -> void:
 	if _season == null or not is_instance_valid(_season):
 		_season = null
@@ -109,16 +140,18 @@ func _check_season() -> void:
 ## into the vertex colors. One draw per batch instead of one per color, so
 ## hundreds of little things stay cheap. (The Season node doesn't recolor
 ## these; things that only belong to one season use `seasons` instead.)
+## Parts with "Glow" in their material name go in a second surface that
+## lights up at night.
 func _merged_mesh() -> ArrayMesh:
-	var cache_key := prop.resource_path
+	var cache_key := "%s/%s/%s" % [prop.resource_path, wobble, night_glow]
 	if _merged.has(cache_key):
 		return _merged[cache_key]
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
+	# [verts, normals, colors, indices] for the plain parts and the glowing parts
+	var groups := [[PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()],
+		[PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]]
 	var two_sided := false
 	var rough := 0.0
+	var top := 0.0
 	var inst := prop.instantiate()
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var xf: Transform3D = mi.transform
@@ -132,15 +165,24 @@ func _merged_mesh() -> ArrayMesh:
 			var arrays := mesh.surface_get_arrays(s)
 			var mat := mesh.surface_get_material(s)
 			var color := Color.WHITE
+			var g: Array = groups[0]
 			if mat is BaseMaterial3D:
 				color = (mat as BaseMaterial3D).albedo_color
 				rough = maxf(rough, (mat as BaseMaterial3D).roughness)
 				two_sided = two_sided or (mat as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_DISABLED
+			if mat != null and mat.resource_name.contains("Glow"):
+				g = groups[1]
+			var verts: PackedVector3Array = g[0]
+			var normals: PackedVector3Array = g[1]
+			var colors: PackedColorArray = g[2]
+			var indices: PackedInt32Array = g[3]
 			var base := verts.size()
 			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for i in v.size():
-				verts.append(xf * v[i])
+				var w := xf * v[i]
+				top = maxf(top, w.y)
+				verts.append(w)
 				normals.append((nb * n[i]).normalized() if i < n.size() else Vector3.UP)
 				colors.append(color)
 			var idx = arrays[Mesh.ARRAY_INDEX]
@@ -150,24 +192,49 @@ func _merged_mesh() -> ArrayMesh:
 			else:
 				for i in idx:
 					indices.append(base + i)
+			g[0] = verts
+			g[1] = normals
+			g[2] = colors
+			g[3] = indices
 	inst.free()
-	if verts.is_empty():
+	if groups[0][0].is_empty() and groups[1][0].is_empty():
 		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
 	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = rough if rough > 0.0 else 0.9
-	if two_sided:
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	out.surface_set_material(0, m)
+	for k in 2:
+		var g: Array = groups[k]
+		if (g[0] as PackedVector3Array).is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g[0]
+		arrays[Mesh.ARRAY_NORMAL] = g[1]
+		arrays[Mesh.ARRAY_COLOR] = g[2]
+		arrays[Mesh.ARRAY_INDEX] = g[3]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var surface := out.get_surface_count() - 1
+		var roughness := rough if rough > 0.0 else 0.9
+		if k == 0 and wobble <= 0.0 and night_glow <= 0.0:
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.vertex_color_is_srgb = true
+			m.roughness = roughness
+			if two_sided:
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out.surface_set_material(surface, m)
+		else:
+			var sm := ShaderMaterial.new()
+			sm.shader = MOVING_SHADER
+			sm.set_shader_parameter("wobble", wobble)
+			sm.set_shader_parameter("height", maxf(top, 0.5))
+			sm.set_shader_parameter("roughness", roughness)
+			sm.set_shader_parameter("night", _night)
+			if k == 1:
+				sm.set_shader_parameter("glow", 10.0)
+				sm.set_shader_parameter("glow_color", Vector3(CANDLE.r, CANDLE.g, CANDLE.b))
+			else:
+				sm.set_shader_parameter("glow", night_glow)
+			_night_materials.append(sm)
+			out.surface_set_material(surface, sm)
 	_merged[cache_key] = out
 	return out
 

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/inflatable_gingerbread.glb" id="1_6x6sc"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lax7t"]
+size = Vector3(1.69844, 1.95301, 1.06578)
+
+[node name="inflatable_gingerbread" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_6x6sc")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.976504, 0.0709148)
+shape = SubResource("BoxShape3D_lax7t")

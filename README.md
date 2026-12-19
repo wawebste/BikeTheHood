@@ -91,6 +91,14 @@ The sky, sun, grass and tree leaves change to match, in the editor and in the
 game. Winter brings snow and bare trees, and the Christmas lights only show
 in winter.
 
+Each season has its own decorations (put out by **Dress the yards**, below):
+pumpkins, jack-o'-lanterns, hay bales, corn stalks, scarecrows and door
+wreaths in the fall; blow-up Santas, snowmen and gingerbread kids in winter
+(they glow at night and wobble in the wind); tulips, daffodils and flower
+pots in spring. Summer has the beating sun instead: brighter, warmer light,
+sun glare and lens flare when you ride toward the sun, and heat shimmer over
+the far street (untick **Summer Glare** on the Season node to turn it off).
+
 ## The neighborhood
 
 ![The neighborhood from above](docs/images/neighborhood_overview.jpg)
@@ -278,7 +286,14 @@ streets, houses and trees are:
 * at about half the houses (most of them near where the bike starts), the
   things kids leave out: bikes dropped in the grass or on a kickstand, a
   scooter, a wagon, a trike, balls, a skateboard, and chalk drawings on the
-  driveway or the sidewalk (hidden under the snow in winter).
+  driveway or the sidewalk (hidden under the snow in winter),
+* decorations for each season: pumpkins on porches beside the front door
+  and on the step ends, fall wreaths on doors and the odd hay bale,
+  corn stalks or scarecrow in the yard; inflatables on about half the front
+  lawns (nearly all near where the bike starts); spring flower beds along
+  the houses, tulips lining the front walks, daffodils around the trees and
+  pots of flowers on the porches. It finds each house's door, porch and
+  steps from the model, so new houses get decorated too.
 
 It all goes in one **YardLife** node, in cheap batches. Press the button
 again after moving houses or streets: it replaces what it made last time.
