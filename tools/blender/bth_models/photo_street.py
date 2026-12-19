@@ -261,37 +261,6 @@ def tree_street_oak_bare(m):
     return m
 
 
-@model("tree_street_oak_lights", G, "The regular street oak with holiday string lights wrapped around its trunk, like the trees in the photo.")
-def tree_street_oak_lights(m):
-    tree_street_oak(m)
-    p = m.root
-    # The trunk goes from radius 0.28 at 0.5 m to 0.18 at 6.2 m (see tree_street_oak)
-    def trunk_r(z):
-        return 0.28 + (0.18 - 0.28) * (z - 0.5) / 5.7
-    z0, z1, turns, per_turn = 0.45, 3.6, 11, 6
-    steps = turns * per_turn
-    prev = None
-    for i in range(steps + 1):
-        t = i / steps
-        z = z0 + (z1 - z0) * t
-        a = 2 * math.pi * turns * t
-        rr = trunk_r(z) + 0.025
-        pt = Vector((math.cos(a) * rr, math.sin(a) * rr, z))
-        if prev is not None:
-            seg = pt - prev
-            length = seg.length
-            mid = (pt + prev) / 2
-            yaw = math.degrees(math.atan2(seg.y, seg.x))
-            pitch = math.degrees(math.asin(seg.z / length))
-            p.block((length + 0.01, 0.014, 0.014), "WireBlack",
-                    at(mid.x, mid.y, mid.z, ry=-pitch, rz=yaw))
-            if i % 2 == 0:
-                out = Vector((math.cos(a), math.sin(a), 0)) * 0.02
-                p.block((0.05, 0.05, 0.065), "BulbWarm", at(*(pt + out)))
-        prev = pt
-    return m
-
-
 # --- Utility pole ------------------------------------------------------------------------
 
 @model("utility_pole", G, "Wooden utility pole with a crossarm and a transformer. About 9 m tall before the 1.3x prop scale.")

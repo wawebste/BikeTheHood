@@ -110,7 +110,6 @@ in (`bth_models/photo_street.py`). All have ready-made scenes in `props/`.
 | `shrub_juniper_groundcover` | 3 × 1.8 | Plants | Low spreading juniper. Flat enough to ride over. |
 | `flower_bed_dusty_miller` | 3 × 1.4 | Plants | Mulch bed with silvery dusty miller, liriope and a small evergreen. |
 | `tree_street_oak_bare` | 11 tall → 14.3 | Trees | Taller, thinner street tree that has dropped half its leaves. |
-| `tree_street_oak_lights` | 10.6 tall → 13.8 | Trees | The street oak with string lights wrapped round the trunk. |
 
 The flat ones (leaves, rocks, drains, juniper, beds) use
 `scripts/no_shadow.gd`, so they don't cast shadows. Nobody can see those

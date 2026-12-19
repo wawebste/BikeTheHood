@@ -166,7 +166,7 @@ const BARE := [
 	"StreetOakGold", "StreetOakAmber", "StreetOakRust", "StreetOakOlive",
 ]
 
-# The string lights in tree_street_oak_lights hang inside the leaves, so they
+# String lights made as part of a tree model (WireBlack/BulbWarm) hang inside the leaves, so they
 # go too when that tree is bare (only on trees: utility poles keep their wires).
 const BARE_WITH_LEAVES := ["WireBlack", "BulbWarm"]
 

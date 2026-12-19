@@ -26,7 +26,7 @@ nothing realistic.
 | Black metal mailbox on a post with a curly bracket | `mailbox_black` (half the mailboxes on the test street) |
 | Storm drain in the curb, river rocks and slate stepping stones | `storm_drain`, `river_rock_strip` |
 | Low junipers, little dark evergreen cones, dusty miller beds | `shrub_juniper_groundcover`, `shrub_cone_evergreen`, `flower_bed_dusty_miller` |
-| String lights wrapped around the street tree trunks, and trees that aren't all the same | `tree_street_oak_lights` and the half-bare `tree_street_oak_bare`, mixed in with the street oaks |
+| String lights wrapped around the street tree trunks, and trees that aren't all the same | `tree_street_oak_lights` (winter only; every tree wrapped a little differently, see `scripts/tree_lights.gd`) and the half-bare `tree_street_oak_bare`, mixed in with the street oaks |
 | Pickups and a white car parked along the curb, a utility pole down the street | `car_pickup_black`, `car_pickup_red`, `car_sedan_white`, `utility_pole` |
 | A breezy day: branches moving, a few leaves coming down | Leaf clumps sway (Season node, **Wind**), and a `FallingLeaves` node drops leaves around the camera |
 
@@ -136,7 +136,7 @@ hours.
 - At night the sky and the fill light dim, and a cool blue moonlight keeps
   the street easy to see.
 - At dusk the night lights come on: the string lights on
-  `tree_street_oak_lights` and the lamp posts glow, and each has a small
+  `tree_street_oak_lights` (in winter) and the lamp posts glow, and each has a small
   warm light (an OmniLight3D in the `night_lights` group, no shadows).
   Put any light in that group to have it turn on at night.
 
