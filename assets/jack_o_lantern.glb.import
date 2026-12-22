@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://1a1yssqnubmk"
-path="res://.godot/imported/tree_street_oak_lights.glb-9970d3481a998bdce79ac20064645401.scn"
+uid="uid://b8glrgq1h2uuf"
+path="res://.godot/imported/jack_o_lantern.glb-1b336a7d9820a0d0cc314e873383c5e1.scn"
 
 [deps]
 
-source_file="res://assets/tree_street_oak_lights.glb"
-dest_files=["res://.godot/imported/tree_street_oak_lights.glb-9970d3481a998bdce79ac20064645401.scn"]
+source_file="res://assets/jack_o_lantern.glb"
+dest_files=["res://.godot/imported/jack_o_lantern.glb-1b336a7d9820a0d0cc314e873383c5e1.scn"]
 
 [params]
 

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/daffodil_clump.glb" id="1_w6gfd"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_27ahq"]
+size = Vector3(0.54293, 0.489911, 0.580652)
+
+[node name="daffodil_clump" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_w6gfd")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0368403, 0.244955, -0.0106996)
+shape = SubResource("BoxShape3D_27ahq")

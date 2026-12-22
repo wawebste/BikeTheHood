@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/pumpkin_trio.glb" id="1_stq8p"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hdb1p"]
+size = Vector3(0.88343, 0.432248, 0.670889)
+
+[node name="pumpkin_trio" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_stq8p")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0171084, 0.216124, 0.0408653)
+shape = SubResource("BoxShape3D_hdb1p")

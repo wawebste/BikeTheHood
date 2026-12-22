@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/spring_flower_bed.glb" id="1_ii7em"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gbhqg"]
+size = Vector3(3, 0.597056, 1.04)
+
+[node name="spring_flower_bed" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_ii7em")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.298528, 0.02)
+shape = SubResource("BoxShape3D_gbhqg")

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/inflatable_snowman.glb" id="1_tagwn"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1p7oo"]
+size = Vector3(1.70311, 2.16, 1.08828)
+
+[node name="inflatable_snowman" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_tagwn")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0.0379725)
+shape = SubResource("BoxShape3D_1p7oo")

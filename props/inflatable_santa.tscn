@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/inflatable_santa.glb" id="1_6w6vl"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wov6x"]
+size = Vector3(1.50918, 2.37915, 1.23088)
+
+[node name="inflatable_santa" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_6w6vl")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.115408, 1.18958, 0.0245577)
+shape = SubResource("BoxShape3D_wov6x")

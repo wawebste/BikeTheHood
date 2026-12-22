@@ -67,10 +67,17 @@ const NAMES := {Kind.SUMMER: "Summer", Kind.AUTUMN: "Autumn", Kind.SPRING: "Spri
 @export var spring_grass := Color(0.42, 0.62, 0.3)
 
 @export_group("Summer")
-@export var summer_environment: Environment = preload("res://looks/summer_sunny.tres")
-@export var summer_sun_color := Color(1, 1, 1)
-@export var summer_sun_energy := 1.0
+## Hot, bright and a little hazy: the beating summer sun.
+@export var summer_environment: Environment = preload("res://looks/summer_hot.tres")
+@export var summer_sun_color := Color(1.0, 0.97, 0.9)
+@export var summer_sun_energy := 1.25
 @export var summer_grass := Color(0.42, 0.62, 0.3)
+## Sun glare, lens flare and heat shimmer while you play (see scripts/sun_glare.gd).
+@export var summer_glare := true:
+	set(value):
+		summer_glare = value
+		if is_inside_tree():
+			_update_glare()
 
 @export_group("Winter")
 ## Cold gray sky, pale light and snow on the ground. Christmas lights on.
@@ -159,7 +166,7 @@ const BARE := [
 	"StreetOakGold", "StreetOakAmber", "StreetOakRust", "StreetOakOlive",
 ]
 
-# The string lights in tree_street_oak_lights hang inside the leaves, so they
+# String lights made as part of a tree model (WireBlack/BulbWarm) hang inside the leaves, so they
 # go too when that tree is bare (only on trees: utility poles keep their wires).
 const BARE_WITH_LEAVES := ["WireBlack", "BulbWarm"]
 
@@ -176,12 +183,26 @@ const SWAY_SHADER := preload("res://shaders/leaf_sway.gdshader")
 const HIDDEN_SHADER := preload("res://shaders/hidden.gdshader")
 
 var _made := {}  # "season/material" -> recolored (and swaying) copy of the material
+var _glare: Node
 
 
 func _ready() -> void:
 	ChristmasLights.show_all(get_tree(), season == Kind.WINTER)
 	get_tree().node_added.connect(_on_node_added)
 	_apply_all.call_deferred()
+	_update_glare.call_deferred()
+
+
+## Summer glare is only added while the game runs (not in the editor).
+func _update_glare() -> void:
+	var want := season == Kind.SUMMER and summer_glare and not Engine.is_editor_hint()
+	if want and (_glare == null or not is_instance_valid(_glare)):
+		_glare = SunGlare.new()
+		_glare.name = "SunGlare"
+		add_child(_glare, false, Node.INTERNAL_MODE_BACK)
+	elif not want and _glare != null and is_instance_valid(_glare):
+		_glare.queue_free()
+		_glare = null
 
 
 func _exit_tree() -> void:
@@ -246,6 +267,7 @@ func _bare(mat_name: String) -> bool:
 ## are saved in the level (you can see and tweak them in the Inspector).
 func _apply_look() -> void:
 	ChristmasLights.show_all(get_tree(), season == Kind.WINTER)
+	_update_glare()
 	var scope := _scope()
 	for env_node in scope.find_children("*", "WorldEnvironment", true, false):
 		env_node.environment = environment()

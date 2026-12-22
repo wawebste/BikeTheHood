@@ -152,6 +152,7 @@ func _apply() -> void:
 			continue
 		mat.emission_energy_multiplier = lerpf(entry[1], maxf(entry[1], bulb_glow), night)
 	ChristmasLights.set_night(night)
+	PropScatter.set_night(night)
 	for i in range(_bike_lights.size() - 1, -1, -1):
 		var bl := _bike_lights[i]
 		if not is_instance_valid(bl):
