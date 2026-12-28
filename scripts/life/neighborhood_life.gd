@@ -3,7 +3,8 @@ extends Node3D
 ## Brings a neighborhood to life while you play: lit windows at dusk,
 ## neighbors on their porches, sprinklers, kids playing outside, flags and
 ## wind chimes, birds and butterflies, fireflies, chimney smoke, clouds, rain
-## showers, open garages and yard sales.
+## showers, open garages and yard sales. The delivery and pickup jobs are
+## part of it too (scripts/quests/).
 ##
 ## You don't need to add it: the Life autoload puts one in every level that
 ## has a Season node, so neighborhoods drawn in the Map tab get all of this
@@ -25,6 +26,8 @@ extends Node3D
 @export var rain := true
 @export var garages := true
 @export var yard_sales := true
+## Delivery and pickup jobs, starting from the player's house.
+@export var quests := true
 
 ## Houses in the level: { node, model (HouseModel), dice (0-1), near (to the start) }.
 var houses: Array[Dictionary] = []
@@ -75,6 +78,8 @@ func _ready() -> void:
 		weather = Weather.new()
 		add_child(weather)
 	ready_done = true
+	if quests:
+		add_child(Quests.new())
 
 
 func level() -> Node:

@@ -20,7 +20,8 @@ const BOTH := [
 	["Steer", "A D or ← →", "Left stick"],
 	["Bunny hop (hold = higher)", "Space", "B"],
 	["Wheelie (hold)", "Shift", "X"],
-	["Ring the bell", "E", "Y"],
+	["Ring the bell, take a job", "E", "Y"],
+	["Open the map", "M", "D-pad up"],
 	["Look around", "Mouse", "Right stick"],
 	["Pause", "Esc", "Menu ☰"],
 ]
@@ -46,7 +47,7 @@ func _ready() -> void:
 	_grid = GridContainer.new()
 	_grid.columns = 3
 	_grid.add_theme_constant_override("h_separation", 36)
-	_grid.add_theme_constant_override("v_separation", 4)
+	_grid.add_theme_constant_override("v_separation", 1)
 	box.add_child(_grid)
 	_tips = _label("", 22)
 	_tips.add_theme_color_override("font_color", KidTheme.BARK)
