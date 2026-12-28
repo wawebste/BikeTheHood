@@ -41,6 +41,13 @@ func _ready() -> void:
 	_resume = KidTheme.make_button("Keep Riding")
 	_resume.pressed.connect(close)
 	box.add_child(_resume)
+	var quests := get_tree().get_first_node_in_group("quests") as Quests
+	if quests != null and quests.on_a_job():
+		var drop := KidTheme.make_button("Drop This Job")
+		drop.pressed.connect(func():
+			quests.drop_job()
+			close())
+		box.add_child(drop)
 	var places := KidTheme.make_button("Neighborhoods")
 	places.pressed.connect(func(): Game.open_neighborhoods())
 	box.add_child(places)

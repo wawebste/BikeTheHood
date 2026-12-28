@@ -10,6 +10,8 @@ extends Node
 ## * Cars driving on the streets (on or off).
 ## * Sound volume and full screen.
 ##
+## * How many jobs you've done (see scripts/quests/).
+##
 ## * The neighborhood you last rode in, so the start screen opens there.
 ##
 ## It also takes you from one neighborhood to another (see travel_to and
@@ -65,6 +67,9 @@ var volume: float = 0.8
 var fullscreen: bool = false
 ## The level you're riding in, or rode in last. The start screen shows it.
 var neighborhood: String = Neighborhoods.DEFAULT
+
+## Deliveries and pickups done, in every neighborhood together.
+var jobs_done: int = 0
 
 ## True while the title screen's menu is up; the pause menu stays shut then.
 var in_title_menu: bool = false
@@ -131,6 +136,12 @@ func style_bike(bike: Node) -> void:
 	var animator := bike.get_node_or_null("Animator")
 	if animator and animator.has_method("set_look"):
 		animator.set_look(bike_color_value(), helmet_color_value(), mohawk)
+
+
+## Counts a finished job.
+func job_done() -> void:
+	jobs_done += 1
+	save()
 
 
 func _look_updated() -> void:
@@ -223,6 +234,7 @@ func save() -> void:
 	cfg.set_value("player", "helmet_color", HELMET_COLORS[helmet_color][0])
 	cfg.set_value("player", "mohawk", mohawk)
 	cfg.set_value("player", "six_speed", six_speed)
+	cfg.set_value("player", "jobs_done", jobs_done)
 	cfg.set_value("world", "wind", wind)
 	cfg.set_value("world", "cars", cars)
 	cfg.set_value("world", "rain", rain)
@@ -241,6 +253,7 @@ func _load() -> void:
 	helmet_color = _find_color(HELMET_COLORS, cfg.get_value("player", "helmet_color", ""), 0)
 	mohawk = bool(cfg.get_value("player", "mohawk", true))
 	six_speed = bool(cfg.get_value("player", "six_speed", false))
+	jobs_done = maxi(0, int(cfg.get_value("player", "jobs_done", 0)))
 	wind = bool(cfg.get_value("world", "wind", true))
 	cars = bool(cfg.get_value("world", "cars", true))
 	rain = bool(cfg.get_value("world", "rain", true))

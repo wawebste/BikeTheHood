@@ -15,6 +15,9 @@ extends Node
 ## * The ice cream truck's tune, wind chimes, sprinklers, rain and the rest
 ##   of the neighborhood's little noises (see scripts/life/).
 ##
+## * The little tunes when you get a job, hand something over and finish
+##   (see scripts/quests/).
+##
 ## The sounds are in sounds/ and are made by tools/audio/make_sounds.py.
 ## How loud everything is comes from the Volume setting (Game.volume), which
 ## turns the Master bus up and down.
@@ -64,6 +67,9 @@ const STREAMS := {
 	"rain": "res://sounds/rain.wav",
 	"trash_dump": "res://sounds/trash_dump.wav",
 	"yum": "res://sounds/yum.wav",
+	"job_start": "res://sounds/job_start.wav",
+	"job_hand_over": "res://sounds/job_hand_over.wav",
+	"job_done": "res://sounds/job_done.wav",
 }
 
 ## Most one-shot sounds in the world at once (Steam Deck friendly).

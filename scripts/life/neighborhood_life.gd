@@ -3,7 +3,9 @@ extends Node3D
 ## Brings a neighborhood to life while you play: lit windows at dusk,
 ## neighbors on their porches, sprinklers, kids playing outside, flags and
 ## wind chimes, birds and butterflies, fireflies, chimney smoke, clouds, rain
-## showers, open garages and yard sales.
+## showers, open garages and yard sales. The delivery and pickup jobs are
+## part of it too (scripts/quests/), and so are the friends who ride along with
+## you (scripts/friends/).
 ##
 ## You don't need to add it: the Life autoload puts one in every level that
 ## has a Season node, so neighborhoods drawn in the Map tab get all of this
@@ -25,6 +27,10 @@ extends Node3D
 @export var rain := true
 @export var garages := true
 @export var yard_sales := true
+## Delivery and pickup jobs, starting from the player's house.
+@export var quests := true
+## Ring the bell at a house, and a friend might come out to ride with you.
+@export var friends := true
 
 ## Houses in the level: { node, model (HouseModel), dice (0-1), near (to the start) }.
 var houses: Array[Dictionary] = []
@@ -38,6 +44,8 @@ var streets: Array = []
 ## True once everything is in place.
 var ready_done := false
 
+var _map: StreetMap
+var _book: AddressBook
 var _taken: Array = []  # [Vector2, radius]: spots on the lawns already used
 var _cells := {}  # Vector2i -> Array of street segments [a, b]
 var _bulbs: Array = []  # the round ends of dead-end streets: [middle, radius]
@@ -75,10 +83,28 @@ func _ready() -> void:
 		weather = Weather.new()
 		add_child(weather)
 	ready_done = true
+	if quests:
+		add_child(Quests.new())
+	if friends:
+		add_child(Friends.new())
 
 
 func level() -> Node:
 	return get_parent()
+
+
+## The streets as lines, for finding the way. Made once, when first needed.
+func street_map() -> StreetMap:
+	if _map == null:
+		_map = StreetMap.of(level())
+	return _map
+
+
+## Every house's address and family.
+func address_book() -> AddressBook:
+	if _book == null:
+		_book = AddressBook.of(self, street_map())
+	return _book
 
 
 func _look_around() -> void:

@@ -23,6 +23,8 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | Steer | A D or ← → | Left stick |
 | Bunny hop (hold for a higher hop) | Space | B (right button) |
 | Wheelie (hold) | Shift | X (left button) |
+| Ring the bell (say yes to a job, ask a friend to ride) | E | Y |
+| Open the map | M | D-pad up, or View |
 | Look around | Mouse (click the game window first) | Right stick (click it to snap back) |
 | Pause menu | Esc | Start / Menu (☰) |
 
@@ -132,6 +134,7 @@ The code is in `scripts/neighborhoods.gd` (finding levels), `scripts/game.gd`
 | `tools/` | `make_neighborhood.gd` builds the default neighborhood; `add_hardhat_hollow.gd` adds the construction site to one; `add_neighborhood_gate.gd` added the trails and gates; `blender/` makes the models. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel and the Map tab (an editor plugin; the Map tab is in `map/`). |
+| `quests/` | The delivery and pickup jobs, one file each. |
 | `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
 | `docs/` | `style_guide.md`: the game's look (colors, light, shapes). |
 
@@ -246,6 +249,62 @@ Nothing is saved into the level.
 To turn parts off in one level, add a NeighborhoodLife node to it yourself
 and untick them in the Inspector. The porch furniture, flags and yard sale
 tables are in the Builder too, if you want to place some by hand.
+
+## Delivery and pickup jobs
+
+![A job offer, the ride there, the hand-over and the map](docs/images/quests.jpg)
+
+Every neighborhood has a **home** and jobs to do from there:
+
+1. Ride home (the blue house on the map) and stop in the blue ring. Someone
+   asks you to do a job. **Ring the bell** to say yes, or ride away.
+2. An orange line on the map shows the way. In the street, an orange ring, a
+   beam of light and a pin mark the house, and a neighbor waves you over.
+3. Slow down in the ring and the thing changes hands by itself.
+
+There are three kinds: **deliveries** (home to a house), **pickups** (fetch
+something and bring it home) and **rounds** (a few houses in a row, like the
+paper round). Things ride in a crate on the back of the bike. There's no
+clock and you can't fail; *Drop This Job* in the pause menu gives one up.
+The first jobs are close to home and later ones go farther. How many you've
+done is saved.
+
+Every house has an **address** and a family ("the Garcias, 50 Maple Way"),
+worked out from its street. They're only shown on the job's card, not on the
+houses. It all works by itself in neighborhoods you make, too:
+
+* **Your home** is the house nearest to where the bike starts. To pick
+  another, click the house in the level, and in the Inspector choose **Add
+  Metadata**, name it `player_home`, type **bool**, and tick it.
+* **To name a family yourself**, add metadata `family` (type **String**) with
+  their last name, like `Webster`.
+* **To make a new job**, right click the `quests` folder in the FileSystem
+  panel, **Create New → Resource → Quest**, and fill in what's carried, its
+  model and what people say (`{family}` becomes the neighbors' name). Save it
+  in that folder and it's in the game.
+* To turn jobs off in a level, add a NeighborhoodLife node and untick
+  **Quests**.
+
+The code is in `scripts/quests/`, the map is `ui/street_map_view.gd` and the
+cards are `ui/quest_hud.gd`.
+
+## Riding with friends
+
+![Asking at a house, a friend coming out, riding together and saying goodbye](docs/images/riding_with_friends.jpg)
+
+A kid lives in every house but yours. **Stop out front and ring the bell**: one
+time in three they can play. They ride out from behind the house, keep you
+company for two and a half to four minutes, then say goodbye and ride home.
+The other times someone tells you why they can't, and you can ask there again
+after a minute.
+
+Up to two friends can ride along, one on each side. Where there's no room
+beside you they drop in behind, right where your bike went. You can do jobs
+together; at your own house the bell is only for jobs.
+
+To change the odds, how long they stay, the names or what they say, edit the
+top of `scripts/friends/friends.gd`. To turn friends off in a level, add a
+NeighborhoodLife node and untick **Friends**.
 
 ## Building a neighborhood
 

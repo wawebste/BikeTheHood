@@ -581,6 +581,12 @@ func _find_people() -> void:
 			people.append(n)
 
 
+## Someone who's leaving the level (a friend who rode home).
+func forget(who: Townsperson) -> void:
+	people.erase(who)
+	_near_people.erase(who)
+
+
 var _near_people: Array = []
 
 

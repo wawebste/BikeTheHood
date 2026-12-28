@@ -32,6 +32,7 @@ var _closed := false
 var _speed_now := 0.0
 var _yaw_rate := 0.0
 var _lean := 0.0
+var _pitch := 0.0  # nose down on the way downhill (only RideFriend tilts)
 var _crank := 0.0
 var _kick := 0.0
 var _wave_time := -1.0
@@ -178,7 +179,7 @@ func _animate(delta: float) -> void:
 	# Lean into turns, and turn the handlebars
 	var lean_want := clampf(-_yaw_rate * _speed_now * 0.09, -0.35, 0.35)
 	_lean = lerpf(_lean, lean_want, clampf(delta * 5.0, 0.0, 1.0))
-	model.rotation = Vector3(0, 0, _lean)
+	model.rotation = Vector3(_pitch, 0, _lean)
 	_steer.rotation.y = lerpf(_steer.rotation.y, clampf(_yaw_rate * 0.25, -0.5, 0.5), clampf(delta * 6.0, 0.0, 1.0))
 	var spin := _speed_now / _wheel_r * delta
 	for w in _wheels:
@@ -215,8 +216,8 @@ func _steer_point(local: Vector3) -> Vector3:
 
 
 func _pedal(delta: float) -> void:
-	# Two turns of the wheel for each turn of the pedals
-	_crank += _speed_now / _wheel_r * delta * 0.5
+	# Two turns of the wheel for each turn of the pedals, but no blurry legs
+	_crank += minf(_speed_now / _wheel_r * 0.5, 12.0) * delta
 	if _crank_node:
 		_crank_node.rotation.x = _crank
 	rig.hips.position = rig.hips_rest + Vector3(0, absf(sin(_crank)) * 0.008, 0)
