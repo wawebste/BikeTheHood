@@ -2,12 +2,22 @@ class_name BikePlayer
 extends CharacterBody3D
 ## Simple arcade bike controls for testing levels.
 ##
-## Keyboard: W / Up = pedal, S / Down = brake and reverse,
-## A D / Left Right = steer, Space = bunny hop, Shift = wheelie (hold).
-## Gamepad (Steam Deck too): right trigger = pedal, left trigger = brake,
-## left stick = steer, A / bottom button = bunny hop,
-## X / left button or right bumper = wheelie (hold).
+## There are two kinds of bike (see six_speed). The single speed just goes
+## and stops. The 6 speed has gears, a rear brake and a front brake.
+##
+## Keyboard: W / Up = pedal, S / Down = brake (rear brake on the 6 speed),
+## F = front brake, R / Q = gear up / down, A D / Left Right = steer,
+## Space = bunny hop, Shift = wheelie (hold).
+## Gamepad (Steam Deck too): A = pedal, L2 = rear brake, R2 = front brake
+## (either one stops the single speed), R1 / L1 = gear up / down,
+## left stick = steer, B = bunny hop, X = wheelie (hold).
 ## E / Y = ring the bell (see BikeSounds).
+##
+## Brakes: a quick squeeze just slows the bike. Keep holding and the tire
+## locks up and skids, more and more the longer you hold. A rear skid swings
+## the back of the bike around when you steer. Let go to grip again and ride
+## off the way the bike points. The front brake stops quicker, dips the nose
+## and makes it hard to steer. After a stop, hold the (rear) brake to back up.
 ##
 ## Hills: the bike slows down going up and picks up speed going down. Let go
 ## of the pedals to coast: the pedals stop and the kid stands up.
@@ -20,7 +30,8 @@ extends CharacterBody3D
 @export var max_speed: float = 9.0
 @export var reverse_speed: float = 2.5
 @export var acceleration: float = 6.0
-@export var braking: float = 12.0
+## How hard the single speed's brake slows the bike (m/s²).
+@export var braking: float = 8.5
 ## How fast the bike slows down when you stop pedaling on flat ground.
 @export var coast_drag: float = 1.2
 @export var turn_rate: float = 2.4
@@ -31,6 +42,38 @@ extends CharacterBody3D
 ## Paint the bike and helmet with the colors picked on the title screen
 ## (saved by the Game autoload). Turn off for bikes that aren't the player's.
 @export var use_saved_look: bool = true
+
+@export_group("Gears")
+## Off: a single speed, with one brake. On: 6 gears and two brakes. The
+## player's bike gets this from the My Bike screen (saved by Game).
+@export var six_speed: bool = false
+## Pedaling top speed on flat ground in each gear, 1st to 6th (m/s).
+@export var gear_speeds: PackedFloat32Array = [4.0, 5.5, 7.0, 8.5, 10.0, 11.5]
+## How quickly each gear speeds up (m/s²). Low gears are quick off the line.
+@export var gear_acceleration: PackedFloat32Array = [8.0, 6.5, 5.2, 4.0, 3.0, 2.3]
+## How much a climb slows each gear down (like Uphill Slowdown for the single
+## speed). Low gears hardly notice hills, high gears bog down.
+@export var gear_uphill_slowdown: PackedFloat32Array = [0.0, 0.15, 0.4, 1.2, 2.6, 3.6]
+## Pushing off in a gear that's too high is this weak, as a share of its
+## normal acceleration.
+@export_range(0.1, 1.0) var wrong_gear_push: float = 0.4
+
+@export_group("Brakes")
+## How hard each brake on the 6 speed slows the bike (m/s²).
+@export var rear_braking: float = 6.5
+@export var front_braking: float = 10.0
+## Holding the brake this long locks the rear tire and starts a skid (seconds).
+@export var skid_delay: float = 0.25
+## How much longer until the skid is at its biggest (seconds).
+@export var skid_build_time: float = 0.8
+## The front tire holds on longer before it slides (seconds).
+@export var front_skid_delay: float = 0.35
+## How much braking is left in a full skid. Sliding tires stop slower.
+@export_range(0.1, 1.0) var skid_braking: float = 0.6
+## How far the back swings out in a full skid while steering.
+@export_range(0.0, 80.0) var skid_swing_degrees: float = 50.0
+## How long to keep holding the brake after a stop before the bike backs up.
+@export var back_up_delay: float = 0.5
 
 @export_group("Hills")
 ## How hard hills pull on the bike, as a share of real gravity (9.8 m/s²).
@@ -66,7 +109,7 @@ extends CharacterBody3D
 @export var wheelie_min_speed: float = 1.5
 
 @export_group("Skids and crashes")
-## Braking above this speed (m/s) skids the back tire.
+## A tire only starts to skid above this speed (m/s).
 @export var skid_min_speed: float = 3.0
 ## Hitting a wall head-on faster than this (m/s) makes the kid fall off.
 ## About 2/3 of top speed by default. Slower bumps just stop the bike.
@@ -94,8 +137,16 @@ var speed: float = 0.0
 var steer_input: float = 0.0
 ## How hard the pedals are pushed, 0 to 1, read by BikeAnimator.
 var pedal_input: float = 0.0
-## True while the back tire is skidding (braking hard, or turning hard at speed).
+## True while the back tire is skidding (brake held, or turning hard at speed).
 var skidding: bool = false
+## 0 to 1: how big the back tire's skid is. Grows while the brake is held.
+var skid_amount: float = 0.0
+## 0 to 1: the same for the front tire (6 speed only).
+var front_skid: float = 0.0
+## How hard the front brake is squeezed, 0 to 1. Read by BikeAnimator.
+var front_brake_input: float = 0.0
+## The gear the 6 speed is in, 1 to 6.
+var gear: int = 1
 ## True from a crash until the kid is back on the bike. Controls are off.
 var crashed: bool = false
 ## Seconds since the crash started.
@@ -113,6 +164,7 @@ var wheelie: float = 0.0
 var hopping: bool = false
 
 signal hopped
+signal gear_changed(new_gear: int)
 signal landed(fall_speed: float)
 
 var _air_time: float = 0.0  # seconds since the wheels left the ground
@@ -121,6 +173,13 @@ var _fall_speed: float = 0.0  # fastest downward speed in this jump
 var _was_on_floor: bool = true
 var _ground_rise: float = 0.0  # how fast the ground was carrying the bike up
 var _raw_slope: float = 0.0  # last tick's ground slope, not smoothed
+var _rear_hold: float = 0.0  # seconds the rear brake has been held while rolling
+var _front_hold: float = 0.0
+var _stopped_hold: float = 0.0  # seconds braking while standing still
+# In a skid the bike points one way and slides another. This is the angle
+# between them, in radians (positive: pointing left of where it's going).
+var _slip: float = 0.0
+var _slip_side: float = 1.0
 
 signal crash_started
 signal crash_ended
@@ -159,6 +218,9 @@ func _ready() -> void:
 	var game := get_node_or_null("/root/Game")
 	if use_saved_look and game:
 		game.style_bike(self)
+		var badge := GearBadge.new()
+		badge.bike = self
+		add_child(badge)
 
 
 ## Puts the bike somewhere else, standing still, with the camera behind it.
@@ -166,6 +228,8 @@ func place(at: Transform3D) -> void:
 	global_transform = at
 	velocity = Vector3.ZERO
 	speed = 0.0
+	gear = 1
+	_let_go_of_brakes()
 	if crashed:
 		crashed = false
 		crash_ended.emit()
@@ -186,18 +250,32 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var pedal: float = 0.0
-	var brake: float = 0.0
+	var rear: float = 0.0
+	var front: float = 0.0
 	var steer: float = 0.0
 	var wheelie_held: bool = false
 	if controls_enabled:
 		pedal = Input.get_action_strength("bike_pedal")
-		brake = Input.get_action_strength("bike_brake")
+		rear = Input.get_action_strength("bike_rear_brake")
+		front = Input.get_action_strength("bike_front_brake")
+		if not six_speed:
+			# One brake, on the back wheel: every brake button works it.
+			rear = maxf(rear, front)
+			front = 0.0
+		elif Input.is_action_just_pressed("bike_gear_up"):
+			shift(1)
+		elif Input.is_action_just_pressed("bike_gear_down"):
+			shift(-1)
 		steer = Input.get_axis("bike_steer_right", "bike_steer_left")
 		wheelie_held = Input.is_action_pressed("bike_wheelie")
 		if Input.is_action_just_pressed("bike_hop"):
 			_hop_buffer = hop_buffer_time
+	var brake: float = maxf(rear, front)
+	if brake > 0.0:
+		pedal = 0.0  # squeezing a brake always wins over pedaling
 	steer_input = steer
 	pedal_input = pedal
+	front_brake_input = front
 	var on_floor: bool = is_on_floor()
 
 	# How steep the ground is, along the way the bike points.
@@ -214,24 +292,30 @@ func _physics_process(delta: float) -> void:
 		slope_angle = lerpf(slope_angle, raw, clampf(12.0 * delta, 0.0, 1.0))
 	var climb: float = sin(slope_angle)  # + uphill, - downhill
 
-	# Top pedaling speed: lower uphill (but never a crawl), higher downhill.
-	var top: float = max_speed
-	if climb > 0.0:
-		top = maxf(max_speed * (1.0 - climb * uphill_slowdown), min_climb_speed)
-	else:
-		top = minf(max_speed - climb * 9.8 * hill_pull, downhill_max_speed)
+	var top: float = _pedal_top(gear, climb)
+	_update_skids(rear, front, steer, on_floor, delta)
 
 	if pedal > 0.0:
 		var target: float = top * pedal
 		if speed < target:
-			speed = move_toward(speed, target, acceleration * delta)
+			speed = move_toward(speed, target, _pedal_push() * delta)
+		elif six_speed and climb > 0.0:
+			# In too high a gear, a climb drags the bike down to a slow grind.
+			speed = move_toward(speed, target, (coast_drag + climb * 9.8 * hill_pull) * delta)
 		else:
 			# Already faster (rolling downhill): pedaling doesn't slow you down.
 			speed = move_toward(speed, target, coast_drag * delta)
 	elif brake > 0.0:
-		var target: float = -reverse_speed if speed <= 0.5 else 0.0
-		speed = move_toward(speed, target, braking * brake * delta)
+		if speed > 0.0 or rear <= 0.0:
+			speed = move_toward(speed, 0.0, _brake_force(rear, front) * delta)
+			_stopped_hold = 0.0
+		else:
+			# Stopped. Keep holding the rear brake to walk the bike backward.
+			_stopped_hold += delta
+			if _stopped_hold > back_up_delay or speed < 0.0:
+				speed = move_toward(speed, -reverse_speed * rear, 5.0 * delta)
 	else:
+		_stopped_hold = 0.0
 		# Rolling resistance fades away on downhills so coasting picks up speed.
 		var drag: float = coast_drag * clampf(1.0 + climb * 4.0, 0.0, 1.0) if climb < 0.0 else coast_drag
 		speed = move_toward(speed, 0.0, drag * delta)
@@ -245,13 +329,11 @@ func _physics_process(delta: float) -> void:
 		elif climb < 0.0 and speed >= 0.0:
 			speed += pull
 	# Above normal top speed the wind slows the bike more, so downhills level off.
-	if speed > max_speed:
-		speed = move_toward(speed, max_speed, (speed - max_speed) * overspeed_drag * delta)
+	var fastest: float = fastest_pedaling()
+	if speed > fastest:
+		speed = move_toward(speed, fastest, (speed - fastest) * overspeed_drag * delta)
 	speed = minf(speed, downhill_max_speed)
 	coasting = on_floor and pedal <= 0.0 and brake <= 0.0 and speed > 2.0
-
-	# The back tire skids when braking hard at speed, or turning hard near top speed.
-	skidding = on_floor and speed > skid_min_speed and (brake > 0.3 or (absf(steer) > 0.9 and speed > max_speed * 0.85))
 
 	# Wheelie: hold the button while rolling. It balances itself, no falling over.
 	var want_wheelie: bool = wheelie_held and on_floor and speed > wheelie_min_speed and not skidding
@@ -259,8 +341,15 @@ func _physics_process(delta: float) -> void:
 
 	# Turn faster once moving, and steer the right way when reversing.
 	var grip: float = clampf(absf(speed) / 3.0, 0.0, 1.0)
-	rotate_y(steer * turn_rate * grip * signf(speed) * delta)
+	# Locked tires don't steer well: the back one plows on while the bike
+	# swings around (see _swing_in_skid), the front one just pushes ahead.
+	var hold: float = 1.0 - 0.6 * front_skid
+	if skidding and _rear_hold > 0.0:
+		hold *= 0.45 - 0.3 * skid_amount
+	rotate_y(steer * turn_rate * grip * hold * signf(speed) * delta)
+	_swing_in_skid(steer, on_floor, delta)
 	forward = -global_transform.basis.z
+	var heading: Vector3 = forward.rotated(Vector3.UP, -_slip)  # the way it's really going
 
 	# Bunny hop. It still works just after rolling off an edge, and a press just
 	# before landing hops as soon as the wheels touch down.
@@ -280,8 +369,8 @@ func _physics_process(delta: float) -> void:
 		_ground_rise = 0.0
 		_raw_slope = 0.0
 
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
+	velocity.x = heading.x * speed
+	velocity.z = heading.z * speed
 	if on_floor:
 		velocity.y = 0.0
 		# Remember the climb for a moment: going over the lip of a ramp, the
@@ -301,7 +390,7 @@ func _physics_process(delta: float) -> void:
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		var n: Vector3 = hit.get_normal()
-		if n.y < 0.35 and n.y > -0.35 and -n.dot(forward) > 0.6 and absf(speed_before) >= crash_speed:
+		if n.y < 0.35 and n.y > -0.35 and -n.dot(heading) > 0.6 and absf(speed_before) >= crash_speed:
 			_start_crash(n)
 			break
 
@@ -328,10 +417,124 @@ func _physics_process(delta: float) -> void:
 	_curr_xform = global_transform
 
 
+# ------------------------------------------------------------ gears
+
+## Changes gear on the 6 speed: 1 is one gear up, -1 is one down.
+func shift(by: int) -> void:
+	var to: int = clampi(gear + by, 1, gear_speeds.size())
+	if to != gear and six_speed:
+		gear = to
+		gear_changed.emit(gear)
+
+
+## Top pedaling speed on flat ground, in the highest gear.
+func fastest_pedaling() -> float:
+	return gear_speeds[gear_speeds.size() - 1] if six_speed else max_speed
+
+
+## How far around the pedals go for each meter ridden, compared to the single
+## speed. Low gears spin the pedals fast, high gears turn them slowly.
+func pedal_ratio() -> float:
+	return max_speed / gear_speeds[gear - 1] if six_speed else 1.0
+
+
+## Which way to shift to go faster right now: 1 up, -1 down, 0 this gear is
+## fine. The gear badge lights up its arrows with this.
+func shift_hint() -> int:
+	if not six_speed or crashed or pedal_input < 0.5:
+		return 0
+	var climb: float = sin(slope_angle)
+	var top: float = _pedal_top(gear, climb)
+	if gear > 1 and (_pedal_top(gear - 1, climb) > top + 0.1 or speed < gear_speeds[gear - 1] * 0.3):
+		return -1
+	if gear < gear_speeds.size() and speed > top * 0.92 and _pedal_top(gear + 1, climb) > top + 0.1:
+		return 1
+	return 0
+
+
+# Top pedaling speed on this slope: lower uphill (but never a crawl), higher
+# downhill.
+func _pedal_top(in_gear: int, climb: float) -> float:
+	var flat: float = gear_speeds[in_gear - 1] if six_speed else max_speed
+	if climb <= 0.0:
+		return minf(flat - climb * 9.8 * hill_pull, downhill_max_speed)
+	var slowdown: float = gear_uphill_slowdown[in_gear - 1] if six_speed else uphill_slowdown
+	return maxf(flat * (1.0 - climb * slowdown), min_climb_speed)
+
+
+func _pedal_push() -> float:
+	if not six_speed:
+		return acceleration
+	# A high gear is hard to get going from slow. First gear always pushes well.
+	var rolling: float = clampf(speed / (gear_speeds[gear - 1] * 0.5), 0.0, 1.0) if gear > 1 else 1.0
+	return gear_acceleration[gear - 1] * lerpf(wrong_gear_push, 1.0, rolling)
+
+
+# ------------------------------------------------------------ brakes and skids
+
+# How hard the brakes slow the bike right now (m/s²).
+func _brake_force(rear: float, front: float) -> float:
+	var back: float = rear * (rear_braking if six_speed else braking) * lerpf(1.0, skid_braking, skid_amount)
+	var nose: float = front * front_braking * lerpf(1.0, skid_braking, front_skid)
+	# Both brakes stop quicker than one, but not twice as quick.
+	return maxf(back, nose) + minf(back, nose) * 0.35
+
+
+# The longer a brake is held, the bigger its skid. Light squeezes (a trigger
+# pulled just a little) never lock the tire.
+func _update_skids(rear: float, front: float, steer: float, on_floor: bool, delta: float) -> void:
+	_rear_hold = _rear_hold + delta if rear > 0.3 and speed > 0.0 else 0.0
+	_front_hold = _front_hold + delta if front > 0.3 and speed > 0.0 else 0.0
+	skid_amount = _skid_size(_rear_hold - skid_delay, skid_amount, on_floor)
+	front_skid = _skid_size(_front_hold - front_skid_delay, front_skid, on_floor)
+	# Turning hard near top speed makes the back tire slip a little too.
+	if skid_amount <= 0.0 and on_floor and absf(steer) > 0.9 and speed > fastest_pedaling() * 0.85:
+		skid_amount = 0.15
+	skidding = skid_amount > 0.0
+
+
+func _skid_size(locked_for: float, now: float, on_floor: bool) -> float:
+	# It takes some speed to start a skid, but then it slides until the end.
+	if locked_for <= 0.0 or not on_floor or speed < (0.4 if now > 0.0 else skid_min_speed):
+		return 0.0
+	return clampf(locked_for / skid_build_time, 0.1, 1.0)
+
+
+# Swings the back of the bike out in a skid. The bike keeps sliding the way
+# it was going; when the tire grips again it rides off the way it points.
+func _swing_in_skid(steer: float, on_floor: bool, delta: float) -> void:
+	if absf(speed) < 0.3:
+		_slip = 0.0
+	elif skidding and _rear_hold > 0.0:
+		if absf(steer) > 0.1:
+			_slip_side = signf(steer)
+		# Without steering, just a little fishtail.
+		var swing: float = maxf(absf(steer), 0.12) * _slip_side * deg_to_rad(skid_swing_degrees) * skid_amount
+		var before: float = _slip
+		_slip = move_toward(_slip, swing, 2.4 * delta)
+		rotate_y(_slip - before)
+	elif on_floor:
+		_slip = move_toward(_slip, 0.0, 3.5 * delta)
+
+
+func _let_go_of_brakes() -> void:
+	skidding = false
+	skid_amount = 0.0
+	front_skid = 0.0
+	front_brake_input = 0.0
+	_rear_hold = 0.0
+	_front_hold = 0.0
+	_stopped_hold = 0.0
+	_slip = 0.0
+
+
+# ------------------------------------------------------------ crashes
+
 func _start_crash(wall_normal: Vector3) -> void:
 	crashed = true
 	crash_time = 0.0
-	skidding = false
+	pedal_input = 0.0
+	_let_go_of_brakes()
 	coasting = false
 	hopping = false
 	wheelie = 0.0
@@ -365,7 +568,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("ui_cancel") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventKey and event.is_action_pressed("ui_cancel") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var y_sign: float = -1.0 if invert_camera_y else 1.0
@@ -437,16 +640,15 @@ func _camera_target() -> Vector3:
 
 
 func _setup_input() -> void:
-	_add_action("bike_pedal", [KEY_W, KEY_UP], JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	_add_action("bike_brake", [KEY_S, KEY_DOWN], JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_add_action("bike_pedal", [KEY_W, KEY_UP], -1, 0.0, JOY_BUTTON_A)
+	_add_action("bike_rear_brake", [KEY_S, KEY_DOWN], JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_add_action("bike_front_brake", [KEY_F], JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_action("bike_gear_down", [KEY_Q], -1, 0.0, JOY_BUTTON_LEFT_SHOULDER)
+	_add_action("bike_gear_up", [KEY_R], -1, 0.0, JOY_BUTTON_RIGHT_SHOULDER)
 	_add_action("bike_steer_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
 	_add_action("bike_steer_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
-	_add_action("bike_hop", [KEY_SPACE], -1, 0.0, JOY_BUTTON_A)
+	_add_action("bike_hop", [KEY_SPACE], -1, 0.0, JOY_BUTTON_B)
 	_add_action("bike_wheelie", [KEY_SHIFT], -1, 0.0, JOY_BUTTON_X)
-	var bumper := InputEventJoypadButton.new()
-	bumper.button_index = JOY_BUTTON_RIGHT_SHOULDER
-	if not InputMap.action_has_event("bike_wheelie", bumper):
-		InputMap.action_add_event("bike_wheelie", bumper)
 	# Right stick moves the camera. The triggers are separate axes, so no clash.
 	_add_action("camera_left", [], JOY_AXIS_RIGHT_X, -1.0)
 	_add_action("camera_right", [], JOY_AXIS_RIGHT_X, 1.0)

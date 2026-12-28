@@ -15,13 +15,32 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 
 | Action | Keyboard | Gamepad / Steam Deck |
 | --- | --- | --- |
-| Pedal | W or ↑ | Right trigger |
-| Brake / reverse | S or ↓ | Left trigger |
+| Go (pedal) | W or ↑ | A (bottom button) |
+| Stop, single speed | S or ↓ | L2 or R2 |
+| Rear brake, 6 speed | S or ↓ | L2 (left trigger) |
+| Front brake, 6 speed | F | R2 (right trigger) |
+| Gear up / down, 6 speed | R / Q | R1 / L1 (bumpers) |
 | Steer | A D or ← → | Left stick |
-| Bunny hop (hold for a higher hop) | Space | A (bottom button) |
-| Wheelie (hold) | Shift | X (left button) or right bumper |
+| Bunny hop (hold for a higher hop) | Space | B (right button) |
+| Wheelie (hold) | Shift | X (left button) |
 | Look around | Mouse (click the game window first) | Right stick (click it to snap back) |
 | Pause menu | Esc | Start / Menu (☰) |
+
+**Two bikes.** *My Bike* on the start screen, or the *Bike* button in the pause
+menu, switches between a single speed (go and stop) and a 6 speed (gears, a
+rear brake and a front brake). A badge in the corner shows the 6 speed's gear,
+and its arrows light up when another gear would be faster. Low gears start
+quickly and climb hills well but top out early; high gears are slow to get going
+and bog down on hills but are the fastest on the flat. Each gear's speed,
+acceleration and hill slowdown are in the **Gears** group on the BikePlayer node.
+
+**Brakes and skids.** A quick squeeze just slows the bike. Holding the brake
+longer locks the tire and the skid grows: the back swings further around when
+you steer, and the marks, dust and sound get bigger. Let go, and the bike rides
+off the way it points. The front brake stops quicker, dips the nose, and slides
+the front tire if it's held, which makes it hard to steer. After a stop, keep
+holding the brake (the rear one on the 6 speed) to back up. The timings are in
+the **Brakes** group.
 
 Let go of the pedals to coast: the pedals stop and the kid stands up. Hills
 slow the bike down going up (never below a slow, steady climb) and speed it up
@@ -45,7 +64,7 @@ you last rode in plays behind the menu, with the player's bike parked in the roa
 
 * **Ride!** swoops the camera down behind the bike and hands you the controls.
 * **Neighborhoods** opens "Where to ride?" (see Neighborhoods, below).
-* **My Bike** picks the bike color, helmet color and mohawk. The parked bike
+* **My Bike** picks a single speed or a 6 speed, the bike color, helmet color and mohawk. The parked bike
   changes as you move over the colors.
 * **Settings**: graphics quality (same as F7), windy trees, season, sound
   volume and full screen (full screen is hidden on a Steam Deck).
@@ -53,7 +72,7 @@ you last rode in plays behind the menu, with the player's bike parked in the roa
 
 Menus work with a mouse, the keyboard (arrows, Enter, Esc) and a gamepad
 (D-pad or left stick, A to choose, B to go back). In a level, Esc or Start
-opens the pause menu (Keep Riding, Neighborhoods, How to Ride, Settings,
+opens the pause menu (Keep Riding, Neighborhoods, Bike, How to Ride, Settings,
 Start Screen).
 
 All choices are saved in `user://settings.cfg` by the **Game** autoload
@@ -561,9 +580,11 @@ and `scripts/rider_rig.gd`, on the **Animator** node of `bike_player.tscn`.
 * The kid pedals: feet and pedals go around the crank while pedaling and stay
   still while coasting, and the knees bend to follow (two-bone IK).
 * The kid's hands stay on the grips, so the arms move when steering.
-* Braking hard at speed (or turning hard at top speed) skids the back tire:
-  it locks, the back end swings out, dust puffs up and dark rubber marks are
-  left on the ground. The marks fade after a while.
+* Holding the brake at speed skids the tire: it locks, dust puffs up and dark
+  rubber marks are left on the ground, bigger the longer the brake is held.
+  The marks fade after a while. Turning hard at top speed skids a little too.
+* The front brake dips the nose, and holding it lifts the back wheel a bit.
+* On the 6 speed the pedals spin fast in low gears and slowly in high ones.
 * Riding into a wall faster than `crash_speed` (on the BikePlayer node) makes
   the kid tumble off and land on their back beside the bike, which tips over.
   After a moment with dizzy stars, the kid hops back on and you can ride again.

@@ -1,6 +1,6 @@
 class_name BikePanel
 extends PanelContainer
-## The "My Bike" card: pick the bike's color, the helmet's color and whether
+## The "My Bike" card: pick a single speed or a 6 speed, the bike's color, the helmet's color and whether
 ## the helmet has a mohawk. The bike on the title screen changes as you pick,
 ## and Game saves the choice.
 
@@ -15,6 +15,7 @@ var _helmet_swatches: Array[Button] = []
 var _bike_name: Label
 var _helmet_name: Label
 var _mohawk: Button
+var _speeds: Button
 
 
 func _ready() -> void:
@@ -23,6 +24,11 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)
 	box.add_child(KidTheme.make_heading("My Bike"))
+
+	_speeds = KidTheme.make_button("")
+	_speeds.add_theme_font_size_override("font_size", 32)
+	_speeds.pressed.connect(func(): Game.set_six_speed(not Game.six_speed); _refresh())
+	box.add_child(_speeds)
 
 	_bike_name = _add_row_label(box)
 	box.add_child(_make_swatches(Game.BIKE_COLORS, _bike_swatches, Game.set_bike_color))
@@ -99,6 +105,7 @@ func _swatch_box(color: Color, border: Color, width: int, outline_only := false)
 
 
 func _refresh() -> void:
+	_speeds.text = "Gears: " + ("6 speed" if Game.six_speed else "Single speed")
 	_bike_name.text = "Bike: " + Game.BIKE_COLORS[Game.bike_color][0]
 	_helmet_name.text = "Helmet: " + Game.HELMET_COLORS[Game.helmet_color][0]
 	_mohawk.text = "Mohawk: " + ("Yes!" if Game.mohawk else "No")

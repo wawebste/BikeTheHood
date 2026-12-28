@@ -44,6 +44,13 @@ func _ready() -> void:
 	var places := KidTheme.make_button("Neighborhoods")
 	places.pressed.connect(func(): Game.open_neighborhoods())
 	box.add_child(places)
+	var speeds := KidTheme.make_button("")
+	var name_speeds := func(): speeds.text = "Bike: " + ("6 speed" if Game.six_speed else "Single speed")
+	name_speeds.call()
+	speeds.pressed.connect(func():
+		Game.set_six_speed(not Game.six_speed)
+		name_speeds.call())
+	box.add_child(speeds)
 	var how := KidTheme.make_button("How to Ride")
 	how.pressed.connect(_show_controls)
 	box.add_child(how)
