@@ -674,6 +674,13 @@ def yum():
     write("yum", ui_note([784, 988, 1319, 1568], 0.09, 0.5, 0.16), -8)
 
 
+def quest_sounds():
+    # Jobs: somebody has one for you, a thing changes hands, and all done.
+    write("job_start", ui_note([523, 659, 784], 0.1, 0.45, 0.14), -8)
+    write("job_hand_over", ui_note([659, 988], 0.1, 0.4, 0.13), -8)
+    write("job_done", ui_note([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.8, 0.24), -7)
+
+
 def life_sounds():
     ice_cream_jingle()
     for i in range(3):
@@ -710,6 +717,7 @@ def main():
     ui_sounds()
     car_sounds()
     shift()
+    quest_sounds()
     life_sounds()  # last, so the sounds above come out the same as before
 
 

@@ -20,6 +20,7 @@ const TIPS := [
 	"Neighbors wave back when you ride by.",
 	"Hear \"CAR!!!\"? Move over to the side.",
 	"Hold wheelie to ride on one wheel.",
+	"Stop at home and ring your bell to get a job.",
 	"Change the season any time in Settings.",
 ]
 ## Loading screens stay up at least this long, so they don't just flash by.

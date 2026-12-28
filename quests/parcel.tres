@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Quest" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/quests/quest.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/quest_parcel.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+kind = 0
+thing = "package"
+model = ExtResource("2")
+ask = "The mail truck left us a package for {family}. Can you take it to them?"
+thanks = "There it is! I've been waiting for that!"

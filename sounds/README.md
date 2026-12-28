@@ -15,4 +15,5 @@ the WAV file, and Godot picks them up on import.
 Where they're used: `scripts/sound.gd` (menus, leaves, dogs),
 `scripts/bike_sounds.gd` (the bike) and `scripts/ambience.gd` (birds,
 crickets, owl, wind). The ice cream tune, chimes, sprinkler, splashes and
-rain are played by `scripts/life/` and `scripts/traffic/service_truck.gd`.
+rain are played by `scripts/life/` and `scripts/traffic/service_truck.gd`. The job tunes are
+played by `scripts/quests/`.

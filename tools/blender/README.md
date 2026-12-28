@@ -115,6 +115,15 @@ The flat ones (leaves, rocks, drains, juniper, beds) use
 `scripts/no_shadow.gd`, so they don't cast shadows. Nobody can see those
 shadows, and skipping them keeps the game smooth on a Steam Deck.
 
+## Things to carry
+
+The things for delivery and pickup jobs (`bth_models/quests.py`, group
+`quests`): `quest_parcel`, `quest_cookies`, `quest_pie`, `quest_newspapers`
+(and one `quest_newspaper`), `quest_flowers`, `quest_books`,
+`quest_groceries`, `quest_toolbox` and `quest_teddy`, and the `quest_crate` on
+the back of the bike. Keep new ones under about 0.36 m wide so they fit in the
+crate, then pick the model in a job file in `quests/`.
+
 ## Road tiles
 
 All five road tiles are made by `bth_models/roads.py`, at full size (16 ×
