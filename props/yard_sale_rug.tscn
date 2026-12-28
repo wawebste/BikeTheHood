@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/yard_sale_rug.glb" id="1_867v2"]
+
+[node name="yard_sale_rug" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_867v2")]

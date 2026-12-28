@@ -17,6 +17,8 @@ uniform float speckle : hint_range(0.0, 0.5) = 0.08;
 uniform float speckle_size = 0.03;
 // A few darker stains here and there (oil drips, old puddles).
 uniform float stains : hint_range(0.0, 0.5) = 0.0;
+// How wet the rain made it (0-1, see scripts/life/weather.gd).
+uniform float wet : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 
@@ -48,6 +50,8 @@ void fragment() {
 	float near = 1.0 - smoothstep(speckle_size * 0.6, speckle_size * 2.5, px);
 	float grain = hash(floor(p / speckle_size));
 	col *= 1.0 + (grain - 0.5) * 2.0 * speckle * near;
-	ALBEDO = col;
-	ROUGHNESS = roughness;
+	// Wet pavement is darker, and shinier where the water sits.
+	float soak = clamp(wet * 1.6 - vnoise(p / 1.9 + 5.0) * 0.6, 0.0, 1.0);
+	ALBEDO = col * mix(1.0, 0.68, soak);
+	ROUGHNESS = mix(roughness, mix(0.5, 0.16, vnoise(p / 3.1 + 17.0)), soak);
 }

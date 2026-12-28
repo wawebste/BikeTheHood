@@ -216,6 +216,37 @@ Big levels stay smooth on the Steam Deck because:
 * People and pets stop moving and aren't drawn when you're more than 55 m
   away.
 
+### What's going on in the neighborhood
+
+![The ice cream truck, the garbage truck, jump rope, a yard sale, a sprinkler and an open garage](docs/images/life_by_day.jpg)
+
+Every level with a **Season** node comes to life by itself while you play
+(the `Life` autoload adds a **NeighborhoodLife** node, `scripts/life/`).
+Nothing is saved into the level.
+
+* **Trucks** (part of the Traffic node, so they follow the *Cars driving*
+  setting): the ice cream truck plays its tune and pulls over near you. Roll
+  up to its window and stop to get a cone. The mail truck stops at the
+  mailboxes and the garbage truck lifts and empties the bins. They go home at
+  night; no ice cream in winter or in the rain.
+* **Kids** play catch, shoot hoops, jump rope and draw with chalk. In winter
+  they throw a snowball. **Neighbors** sit on their porches and wave.
+* **Yard sales** (they move every morning) and **open garages**.
+* **Sprinklers** you can ride through, flags, pinwheels and wind chimes.
+* **Robins** that fly off when you come close, **butterflies** in spring and
+  summer, **fireflies** on spring and summer nights.
+* **Windows** light up at dusk, room by room, and go dark at bedtime.
+* Drifting **clouds**, and **chimney smoke** in fall and winter.
+* **Rain showers** every few minutes, with puddles to splash through and
+  umbrellas. Press **F9** to start or stop one. *Rain showers* in Settings
+  turns them off. It never rains in winter.
+
+![Rain, an umbrella, dusk and night](docs/images/life_rain_and_night.jpg)
+
+To turn parts off in one level, add a NeighborhoodLife node to it yourself
+and untick them in the Inspector. The porch furniture, flags and yard sale
+tables are in the Builder too, if you want to place some by hand.
+
 ## Building a neighborhood
 
 The project comes with a **Neighborhood Builder** panel for making levels.

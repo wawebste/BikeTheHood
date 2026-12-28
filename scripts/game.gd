@@ -56,6 +56,8 @@ var six_speed: bool = false
 var wind: bool = true
 ## Cars drive around the streets (Traffic nodes).
 var cars: bool = true
+## Rain showers now and then (see scripts/life/weather.gd).
+var rain: bool = true
 ## Same numbers as Season.Kind: 0 summer, 1 autumn, 2 spring, 3 winter.
 var season: int = 1
 ## 0 to 1.
@@ -157,6 +159,15 @@ func set_cars(on: bool) -> void:
 	save()
 
 
+func set_rain(on: bool) -> void:
+	rain = on
+	if not on:
+		for node in get_tree().root.find_children("*", "Node3D", true, false):
+			if node is Weather:
+				node.stop()
+	save()
+
+
 func set_season(value: int) -> void:
 	season = value if Season.NAMES.has(value) else Season.Kind.AUTUMN
 	for node in get_tree().root.find_children("*", "Node", true, false):
@@ -214,6 +225,7 @@ func save() -> void:
 	cfg.set_value("player", "six_speed", six_speed)
 	cfg.set_value("world", "wind", wind)
 	cfg.set_value("world", "cars", cars)
+	cfg.set_value("world", "rain", rain)
 	cfg.set_value("world", "season", Season.NAMES[season].to_lower())
 	cfg.set_value("world", "neighborhood", neighborhood)
 	cfg.set_value("sound", "volume", volume)
@@ -231,6 +243,7 @@ func _load() -> void:
 	six_speed = bool(cfg.get_value("player", "six_speed", false))
 	wind = bool(cfg.get_value("world", "wind", true))
 	cars = bool(cfg.get_value("world", "cars", true))
+	rain = bool(cfg.get_value("world", "rain", true))
 	season = Season.Kind.AUTUMN
 	var saved := str(cfg.get_value("world", "season", "autumn"))
 	for kind in Season.NAMES:

@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/rocking_chair.glb" id="1_i1065"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ugtam"]
+size = Vector3(0.63, 1.16193, 0.933506)
+
+[node name="rocking_chair" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_i1065")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.580965, -0.0414174)
+shape = SubResource("BoxShape3D_ugtam")

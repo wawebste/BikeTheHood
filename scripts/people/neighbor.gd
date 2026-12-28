@@ -32,6 +32,7 @@ var _stride_amount := 0.0
 var _going_out := true
 var _greet_cooldown := 0.0
 var _rake: Node3D
+var _umbrella: Node3D  # only while it rains
 var _look_target := Vector3.ZERO
 var _look_amount := 0.0
 
@@ -74,11 +75,35 @@ func _tick(delta: float) -> void:
 		State.HOME:
 			_walk_home(delta)
 
+	_hold_umbrella()
 	snap_to_ground(delta)
 
 	# Look at the bike when it's near, else straight ahead
 	var near := d < wave_distance * 1.6
 	rig.look_at_point(player.global_position + Vector3.UP if near and player else global_position, 1.0 if near else 0.0, delta)
+
+
+## Up goes the umbrella when it rains (Weather).
+func _hold_umbrella() -> void:
+	if Weather.raining and _umbrella == null:
+		_umbrella = (load("res://assets/umbrella.glb") as PackedScene).instantiate()
+		rig.space.add_child(_umbrella)
+		for g: GeometryInstance3D in _umbrella.find_children("*", "GeometryInstance3D", true, false):
+			g.visibility_range_end = active_distance
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif not Weather.raining and _umbrella != null:
+		_umbrella.queue_free()
+		_umbrella = null
+		if _rake:
+			_rake.visible = true
+	if _umbrella == null:
+		return
+	if _rake:
+		_rake.visible = false
+	var shoulder := rig.torso.transform * rig.arm_l.position
+	var hand := rig.hips.transform * (shoulder + Vector3(-0.04, -0.12, rig.arm_len * 0.85))
+	rig.reach(rig.arm_l, hand)
+	_umbrella.transform = Transform3D(Basis(Vector3.RIGHT, -0.12), hand)
 
 
 func _set_state(s: State) -> void:
@@ -100,7 +125,10 @@ func _do_activity(delta: float) -> void:
 				return
 			_walk_toward(to, delta)
 		Activity.RAKE:
-			_rake_leaves(delta)
+			if Weather.raining:
+				rig.stand(clock)  # the leaves are too wet to rake
+			else:
+				_rake_leaves(delta)
 		Activity.STAND:
 			_idle(delta)
 

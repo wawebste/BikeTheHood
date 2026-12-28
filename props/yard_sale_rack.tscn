@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/yard_sale_rack.glb" id="1_3hd80"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cpfup"]
+size = Vector3(1.56, 1.45512, 0.56)
+
+[node name="yard_sale_rack" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_3hd80")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72756, 0)
+shape = SubResource("BoxShape3D_cpfup")

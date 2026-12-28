@@ -43,6 +43,10 @@ var _horn_wait := 0.0
 var _horn_cooldown := 0.0
 
 
+## Half the length of the car, bumper to middle.
+var half_length := 2.4
+
+
 func setup() -> void:
 	collision_layer = 1
 	collision_mask = 0
@@ -59,6 +63,7 @@ func setup() -> void:
 		first = false
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(box.size.x * 0.96, box.size.y * 0.9, box.size.z * 0.97)
+	half_length = box.size.z * 0.5
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	col.position = box.get_center() + Vector3(0, box.size.y * 0.05, 0)
@@ -180,6 +185,7 @@ func drive(delta: float) -> void:
 	var gap := traffic.blocked_ahead(self, look)
 	if gap < look:
 		target = minf(target, maxf(0.0, (gap - 5.0) * 0.9))
+	target = minf(target, speed_limit())
 	if target < speed:
 		speed = maxf(target, speed - 8.0 * delta)
 	else:
@@ -208,6 +214,16 @@ func drive(delta: float) -> void:
 		_update_light()
 
 
+## The fastest it may go right now (trucks slow down for their stops).
+func speed_limit() -> float:
+	return INF
+
+
+## How far it has pulled over to the right of its lane (trucks do, at the curb).
+func side_shift() -> float:
+	return 0.0
+
+
 func _place() -> void:
 	forward = _heading(_u)
 	var front := _sample(_u + _half_base)
@@ -219,6 +235,7 @@ func _place() -> void:
 	var z := along.normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var y := z.cross(x)
+	pos -= x * side_shift()  # x points to the car's left
 	global_transform = Transform3D(Basis(x, y, z), pos)
 
 

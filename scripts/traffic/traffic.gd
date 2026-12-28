@@ -52,6 +52,10 @@ const TURN_LEAD := 12.0
 ## Physics layer of the streets and the ground (cars sit on them).
 const GROUND_MASK := 1
 
+## Trucks with a job that drive around too, one of each: the ice cream
+## truck, the mail truck and the garbage truck (see service_truck.gd).
+@export var service_trucks := true
+
 var lines: Array = []  # { street, pts, s, length, branches: [{s, to, to_end}], ends: [{kind, ...}, ...] }
 var cars: Array[TrafficCar] = []
 var player: Node3D
@@ -64,6 +68,10 @@ var _hud_label: Label
 var _hud_tween: Tween
 var _rng := RandomNumberGenerator.new()
 var _scenes := {}
+var trucks: Array[ServiceTruck] = []
+var _truck_check := 0.0
+var _parked: Array[Vector3] = []
+var _season: Season
 
 
 func _ready() -> void:
@@ -78,6 +86,7 @@ func _ready() -> void:
 		return
 	player = _find_player()
 	_find_people()
+	_find_parked()
 	_ready_done = true
 	set_enabled(_wanted())
 
@@ -101,7 +110,11 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		for c in cars:
 			c.queue_free()
+		for t in trucks:
+			if not t in cars:
+				t.queue_free()
 		cars.clear()
+		trucks.clear()
 		return
 	while cars.size() < _count():
 		var c := _make_car()
@@ -111,10 +124,16 @@ func set_enabled(on: bool) -> void:
 			c.queue_free()
 			break
 		cars.append(c)
+	if service_trucks and trucks.is_empty():
+		for job in [ServiceTruck.Job.ICE_CREAM, ServiceTruck.Job.MAIL, ServiceTruck.Job.GARBAGE]:
+			var t := _make_truck(job)
+			if t != null:
+				trucks.append(t)
+		_check_trucks(true)
 
 
 func _physics_process(delta: float) -> void:
-	if not _ready_done or cars.is_empty():
+	if not _ready_done or (cars.is_empty() and trucks.is_empty()):
 		return
 	if player == null or not is_instance_valid(player):
 		player = _find_player()
@@ -124,6 +143,10 @@ func _physics_process(delta: float) -> void:
 		_find_people_near()
 	for c in cars:
 		c.drive(delta)
+	_truck_check -= delta
+	if _truck_check <= 0.0:
+		_truck_check = 1.0
+		_check_trucks(false)
 	_check_far()
 	_check_shout(delta)
 
@@ -422,12 +445,16 @@ func _make_car() -> TrafficCar:
 		if not used:
 			break
 		model_name = car_models[_rng.randi() % car_models.size()]
+	return _build_car(TrafficCar.new(), model_name)
+
+
+func _build_car(car: TrafficCar, model_name: String) -> TrafficCar:
 	var path := "res://assets/%s.glb" % model_name
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	if _scenes[path] == null:
+		car.free()
 		return null
-	var car := TrafficCar.new()
 	car.name = "Car"
 	car.traffic = self
 	car.model_name = model_name
@@ -439,6 +466,61 @@ func _make_car() -> TrafficCar:
 	add_child(car)
 	car.setup()
 	return car
+
+
+func _make_truck(job: ServiceTruck.Job) -> ServiceTruck:
+	var t := ServiceTruck.new()
+	t.job = job
+	t = _build_car(t, ServiceTruck.MODELS[job]) as ServiceTruck
+	if t != null:
+		t.name = "Truck"
+		t.cruise = cruise_speed * (0.55 if job == ServiceTruck.Job.ICE_CREAM else 0.75)
+		t.go_off_duty()
+	return t
+
+
+## Sends the trucks out in the morning and home at night.
+func _check_trucks(first: bool) -> void:
+	for t in trucks:
+		var work := t.has_work()
+		if work and not t.on_duty:
+			if _place(t, first):
+				cars.append(t)
+				t.go_on_duty()
+		elif not work and t.on_duty:
+			# Not right in front of the player's eyes.
+			var cam := get_viewport().get_camera_3d()
+			if cam == null or not cam.is_position_in_frustum(t.global_position) or cam.global_position.distance_to(t.global_position) > 90.0:
+				cars.erase(t)
+				t.go_off_duty()
+
+
+func _find_parked() -> void:
+	_parked.clear()
+	for n in get_parent().find_children("*", "Node3D", true, false):
+		var file := String(n.scene_file_path).get_file()
+		if file.begins_with("car_") or file.begins_with("station_wagon"):
+			if n.scene_file_path.begins_with("res://props/"):
+				_parked.append(n.global_position)
+
+
+## Is a car parked by the curb close to a point?
+func car_parked_near(p: Vector3, within: float) -> bool:
+	for q in _parked:
+		if _flat(q - p).length() < within:
+			return true
+	return false
+
+
+## The level's season (Season.Kind), autumn when it has no Season node.
+func season_kind() -> int:
+	if _season == null or not is_instance_valid(_season):
+		_season = null
+		for n in get_parent().find_children("*", "Node", true, false):
+			if n is Season:
+				_season = n
+				break
+	return _season.season if _season != null else Season.Kind.AUTUMN
 
 
 ## Puts a car on a street somewhere near the player but out of sight.
@@ -533,7 +615,7 @@ func blocked_ahead(car: TrafficCar, look: float) -> float:
 		var ahead2 := rel2.dot(fwd)
 		# Only cars going roughly the same way (oncoming ones are in their own lane).
 		if ahead2 > 0.0 and ahead2 < look and absf(rel2.dot(right)) < 2.2 and o.forward.dot(fwd) > 0.2:
-			best = minf(best, ahead2 - 3.5)
+			best = minf(best, ahead2 - 3.5 - maxf(0.0, o.half_length + car.half_length - 4.8))
 	return best
 
 

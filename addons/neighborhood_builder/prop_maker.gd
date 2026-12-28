@@ -20,7 +20,10 @@ const FLAT_HEIGHT := 0.3
 const STORYBOOK_SCALE := 1.3
 const VEHICLE_WORDS := ["car", "wagon", "truck", "van", "bus"]
 ## Models that are only ever held by someone (not placed on their own).
-const HELD_MODELS := ["rake", "acorn"]
+const HELD_MODELS := ["rake", "acorn",
+	# Made and moved by the game itself (scripts/life/ and the Traffic node)
+	"ice_cream_cone", "umbrella", "bird_robin", "garage_inside", "truck_ice_cream", "truck_mail", "truck_garbage",
+	"kid_play_yellow", "kid_play_green", "kid_play_purple", "kid_play_red"]
 ## Scripts that make people and animals move, picked by file name.
 const PEOPLE_SCRIPTS := {
 	"kid_": "res://scripts/people/kid_rider.gd",

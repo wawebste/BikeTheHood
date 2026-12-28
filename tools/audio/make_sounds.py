@@ -560,6 +560,132 @@ def ui_sounds():
     write("ui_pause", ui_note([880, 698], 0.06, 0.2, 0.06), -13)
 
 
+# ------------------------------------------------------------------ neighborhood life
+
+def music_box(freq, length=1.1):
+    """One plucked music box note."""
+    n = int(length * RATE)
+    tt = np.arange(n) / RATE
+    v = (np.sin(2 * np.pi * freq * tt) * np.exp(-tt / 0.32)
+         + 0.45 * np.sin(2 * np.pi * freq * 3.0 * tt) * np.exp(-tt / 0.12)
+         + 0.2 * np.sin(2 * np.pi * freq * 5.4 * tt) * np.exp(-tt / 0.05))
+    return v * np.clip(tt / 0.002, 0, 1)
+
+
+def ice_cream_jingle():
+    # The ice cream truck's tune: our own little music box waltz. Notes are
+    # half steps from middle C (None is a rest), one per beat.
+    beat = 0.27
+    tune = [7, 12, 16, 19, None, 16, 17, 14, 11, 12, None, 7,
+            9, 12, 17, 21, None, 17, 19, 16, 12, 14, None, None,
+            7, 12, 16, 19, None, 16, 21, 17, 14, 19, None, 16,
+            17, 14, 11, 14, 16, 14, 12, None, 19, 24, None, None]
+    bass = [0, 0, 7, 0, 5, 5, 7, 0, 0, 0, 5, 7, 7, 7, 0, 0]
+    s = beat * len(tune)
+    buf = np.zeros(int(s * RATE))
+    c5 = 523.25
+    for i, k in enumerate(tune):
+        if k is not None:
+            place_wrap(buf, music_box(c5 * 2 ** (k / 12.0)), i * beat, 1.0)
+    for i, k in enumerate(bass):
+        root = c5 / 2 * 2 ** (k / 12.0)
+        place_wrap(buf, music_box(root), i * 3 * beat, 0.7)
+        for j in (1, 2):
+            place_wrap(buf, music_box(root * 2 ** (4 / 12.0), 0.5), (i * 3 + j) * beat, 0.28)
+            place_wrap(buf, music_box(root * 2 ** (7 / 12.0), 0.5), (i * 3 + j) * beat, 0.28)
+    # Out of a tinny speaker on the roof
+    write("ice_cream_jingle", shape(buf, band(380, 5200)), -5, loop=True)
+
+
+def wind_chime(i):
+    # A few metal tubes touching: notes of a friendly five-note scale.
+    s = 2.6
+    buf = np.zeros(int(s * RATE))
+    scale = [1046.5, 1174.7, 1318.5, 1568.0, 1760.0]
+    at = 0.0
+    for _ in range(4 + i):
+        f = scale[rng.integers(len(scale))]
+        n = int(1.6 * RATE)
+        tt = np.arange(n) / RATE
+        v = np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.5) + 0.35 * np.sin(2 * np.pi * f * 2.76 * tt) * np.exp(-tt / 0.18)
+        place(buf, v * np.clip(tt / 0.002, 0, 1), at, rng.uniform(0.4, 1.0))
+        at += rng.uniform(0.08, 0.32)
+    write("chime_%d" % (i + 1), fade(buf, 0.0, 0.4), -14)
+
+
+def sprinkler():
+    # "Tch tch tch tch": pulses of spray over a soft hiss. 8 pulses a loop.
+    s = 1.6
+    hiss = shape(noise(s), band(2500, 9000))
+    t = t_axis(s)
+    pulse = np.exp(-((t * 5.0) % 1.0) * 5.0)
+    write("sprinkler", hiss * (0.18 + pulse) + shape(noise(s), band(400, 1500)) * 0.1, -12, loop=True)
+
+
+def flutter():
+    # A few birds taking off: quick wing beats that fade away.
+    s = 0.9
+    t = t_axis(s)
+    beats = np.clip(np.sin(2 * np.pi * np.cumsum(17 - 4 * t) / RATE), 0, 1) ** 2
+    y = shape(noise(s), band(350, 2600)) * beats * np.exp(-t / 0.35) * np.clip(t / 0.02, 0, 1)
+    write("flutter", y, -10)
+
+
+def splash():
+    s = 0.7
+    n = int(s * RATE)
+    y = shape(noise(s), band(500, 7000)) * env_ad(n, 0.02, 0.13)
+    for _ in range(14):  # drops falling back
+        at = rng.uniform(0.08, 0.5)
+        m = int(0.05 * RATE)
+        f = np.linspace(rng.uniform(700, 1400), rng.uniform(1500, 2600), m)
+        place(y, tone(f) * env_ad(m, 0.002, 0.012), at, rng.uniform(0.05, 0.2) * np.max(np.abs(y)))
+    write("splash", y, -8)
+
+
+def rain():
+    # Steady soft rain: a wash of noise plus lots of tiny drops.
+    s = 4.0
+    y = shape(noise(s), band(900, 7500)) * 0.22 + shape(noise(s), band(150, 700)) * 0.12
+    for _ in range(700):
+        m = int(0.02 * RATE)
+        f = rng.uniform(1200, 4500)
+        d = np.sin(2 * np.pi * f * np.arange(m) / RATE) * env_ad(m, 0.0008, 0.004)
+        place_wrap(y, d, rng.uniform(0, s), rng.uniform(0.05, 0.5))
+    write("rain", y, -12, loop=True)
+
+
+def trash_dump():
+    # The garbage truck empties a bin: a whine, a clunk and a tumble.
+    s = 1.8
+    n = int(s * RATE)
+    t = np.arange(n) / RATE
+    whine = tone(170 + 90 * np.clip(t / 0.7, 0, 1)) * np.exp(-((t - 0.45) / 0.35) ** 2) * 0.25
+    y = whine + shape(whine ** 3, band(300, 2000))
+    for at, g in ((0.75, 1.0), (0.86, 0.6), (1.0, 0.7), (1.08, 0.4), (1.25, 0.45)):
+        m = int(0.22 * RATE)
+        hit = shape(noise(0.22), band(120, 1500)) * env_ad(m, 0.002, 0.05)
+        place(y, hit / np.max(np.abs(hit)), at, 0.5 * g)
+    write("trash_dump", y, -9)
+
+
+def yum():
+    # Two happy notes for getting an ice cream cone.
+    write("yum", ui_note([784, 988, 1319, 1568], 0.09, 0.5, 0.16), -8)
+
+
+def life_sounds():
+    ice_cream_jingle()
+    for i in range(3):
+        wind_chime(i)
+    sprinkler()
+    flutter()
+    splash()
+    rain()
+    trash_dump()
+    yum()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     roll_asphalt()
@@ -583,7 +709,8 @@ def main():
     owl()
     ui_sounds()
     car_sounds()
-    shift()  # last, so the sounds above come out the same as before
+    shift()
+    life_sounds()  # last, so the sounds above come out the same as before
 
 
 if __name__ == "__main__":
