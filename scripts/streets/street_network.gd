@@ -64,6 +64,10 @@ const SURFACES := ["Asphalt", "SlabLight", "DevilStripGrass", "Concrete", "SlabJ
 
 signal rebuilt
 
+## Wait with rebuilding: the Builder's Map tab turns this on while you draw,
+## and builds when you're done.
+var hold := false
+
 static var _materials := {}
 
 var _queued := false
@@ -91,18 +95,29 @@ var field_reach := WALK + BLEND + 7.0
 
 func _ready() -> void:
 	set_notify_transform(true)
-	if bake != null and bake.key == shape_key() and not bake.meshes.is_empty():
+	if bake != null and not bake.meshes.is_empty() and (bake.key == shape_key() or bake.rounded_key == rounded_key()):
 		_show_bake()
 	elif not _streets().is_empty():
 		rebuild()
 
 
 func _process(delta: float) -> void:
-	if not _queued:
+	if not _queued or hold:
 		return
 	_timer -= delta
 	if _timer <= 0.0:
-		rebuild()
+		if _is_built():
+			_queued = false  # nothing really changed (switching scene tabs asks too)
+		else:
+			rebuild()
+
+
+## True if the built streets already match the streets and the ground.
+func _is_built() -> bool:
+	if bake == null or bake.meshes.is_empty() or bake.key != shape_key():
+		return false
+	var terrain := _find_terrain()
+	return terrain == null or bake.ground_matches(terrain.heights)
 
 
 ## Ask for a rebuild in a moment (streets call this when they change).
@@ -157,6 +172,25 @@ func _find_terrain() -> Terrain:
 
 
 func shape_key() -> int:
+	return hash(var_to_str(_shape_parts()))
+
+
+## Like shape_key(), but to the nearest centimeter.
+func rounded_key() -> int:
+	return hash(var_to_str(_rounded(_shape_parts())))
+
+
+static func _rounded(v: Variant) -> Variant:
+	if v is Array:
+		return v.map(_rounded)
+	if v is Vector3:
+		return Vector3i((v * 100.0).round())
+	if v is Transform3D:
+		return [_rounded(v.basis.x), _rounded(v.basis.y), _rounded(v.basis.z), _rounded(v.origin)]
+	return v
+
+
+func _shape_parts() -> Array:
 	var parts := []
 	for st in _streets():
 		parts.append(st.shape_key())
@@ -164,7 +198,7 @@ func shape_key() -> int:
 	if terrain:
 		parts.append([terrain.cells, terrain.cell_size, terrain.position])
 	parts.append(2)  # bump when the way streets are built changes
-	return hash(var_to_str(parts))
+	return parts
 
 
 # --- Building ---------------------------------------------------------------------
@@ -196,6 +230,7 @@ func rebuild() -> void:
 	_build_field()
 	var b := StreetBake.new()
 	b.key = shape_key()
+	b.rounded_key = rounded_key()
 	_build_meshes(b)
 	if terrain:
 		terrain.heights = _carve(terrain, natural)

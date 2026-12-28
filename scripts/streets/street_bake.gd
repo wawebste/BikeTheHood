@@ -1,3 +1,4 @@
+@tool
 class_name StreetBake
 extends Resource
 ## The built streets of one level (meshes, collision and the ground before
@@ -7,6 +8,9 @@ extends Resource
 
 ## Matches StreetNetwork.shape_key() of the streets this was built from.
 @export var key := 0
+## Matches StreetNetwork.rounded_key(). The level file keeps positions a
+## little rounded, so `key` alone often doesn't match after loading.
+@export var rounded_key := 0
 @export var meshes: Array[ArrayMesh] = []
 @export var shapes: Array[ConcavePolygonShape3D] = []
 ## The ground's heights before the streets were cut in.

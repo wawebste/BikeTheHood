@@ -112,7 +112,7 @@ The code is in `scripts/neighborhoods.gd` (finding levels), `scripts/game.gd`
 | `scenes/` | Levels and the player. `neighborhood.tscn` is the default neighborhood (with its built streets in `neighborhood_streets.res`), `test_street.tscn` the older grid street, `levels/` holds the ones you make. |
 | `tools/` | `make_neighborhood.gd` builds the default neighborhood; `add_hardhat_hollow.gd` adds the construction site to one; `add_neighborhood_gate.gd` added the trails and gates; `blender/` makes the models. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
-| `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
+| `addons/neighborhood_builder/` | The Builder panel and the Map tab (an editor plugin; the Map tab is in `map/`). |
 | `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
 | `docs/` | `style_guide.md`: the game's look (colors, light, shapes). |
 
@@ -209,7 +209,54 @@ The panel is called **Builder**. It's a tab next to **Inspector** on the
 right side of the editor. Click the tab to open it. You'll see a list of
 pictures: every road, house, tree, plant and prop you can use.
 
+### Draw it from above: the Map tab
+
+![The Map tab](docs/images/map_tab.jpg)
+
+The quickest way to make a neighborhood is to draw it flat. Click **Map** at
+the top of the editor, next to 2D and 3D.
+
+1. **New...** asks for a name, a size (320, 440 or 600 m across) and the
+   ground (flat, gentle hills or big hills).
+2. **Street**: click along where the street goes and double-click to finish.
+   Click another street to join it, or the street's first point to make a
+   loop. Dead ends become cul-de-sacs (untick that on the right if you don't
+   want them).
+3. **Row of houses**: point at a street to see the houses it has room for,
+   and click to put them all down. **House** adds one at a time. They turn to
+   face the street by themselves.
+4. **Place** has the school, the store, ponds, playgrounds, the skate park
+   and so on, **Trees** plants trees (hold and drag), and **Bike start** sets
+   where you begin.
+5. **Build the neighborhood** makes it 3D: the streets are cut into the
+   hills, every house gets its yard, and street trees, lamps, mailboxes, cars,
+   neighbors, pets, the woods round the edge and the lived-in yards are filled
+   in. Untick anything you don't want under **Build fills these in**.
+6. **Ride it** saves and starts the game there.
+
+**Move** changes things afterwards. Click a street and drag its yellow dots to
+bend it (streets that end on it come along); double-click the street to add a
+dot. Drag houses along the street. **R** turns a piece, **Delete** removes
+it, **Ctrl+Z** undoes. Anything drawn red is standing on a street or on
+something else. The mouse wheel zooms, the right or middle button scrolls, and
+**F** shows everything.
+
+The map and the 3D view are the same level, so you can switch back and forth:
+draw it here, then add a fence or shape a hill with the Builder panel. Good to
+know:
+
+* Changes are built when you press Build, save, or leave the Map tab.
+* Building again replaces everything it filled in. What you placed yourself
+  stays, and so does a filled-in piece you moved by hand. One you only
+  *erased* in 3D comes back with the next build, so move it or untick its box.
+* The map also opens levels made another way, like the big neighborhood.
+  There the boxes start unticked, so nothing gets added.
+* A picture of the map is saved next to the level as `<level>_map.png`.
+
 ### Start a new neighborhood
+
+(Or draw one from above, as described just before this.)
+
 
 1. In the Builder panel, click **New neighborhood...**
 2. Type a name, like `maple_street`, and click **Make it**.

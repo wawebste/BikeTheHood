@@ -6,11 +6,16 @@ extends EditorPlugin
 ## Turn it on in Project > Project Settings > Plugins. A "Builder" panel
 ## appears on the right. Pick a picture, pick Place or Paint, and click in
 ## the 3D view. Everything you do can be undone with Ctrl+Z.
+##
+## It also adds a "Map" tab at the top, next to 2D and 3D, to draw a whole
+## neighborhood flat, from above (see map/map_screen.gd).
 
 const Dock := preload("builder_dock.gd")
 const Catalog := preload("catalog.gd")
 const Placement := preload("placement.gd")
 const PropMaker := preload("prop_maker.gd")
+const MapScreen := preload("map/map_screen.gd")
+const LevelBuilder := preload("map/level_builder.gd")
 const ROAD_GRID_SCRIPT := "res://scripts/road_grid.gd"
 const TERRAIN_SCRIPT := "res://scripts/terrain.gd"
 const STREET_SCRIPT := "res://scripts/streets/street.gd"
@@ -30,6 +35,7 @@ const HILL_TOOLS := {
 }
 
 var dock: Dock
+var map: MapScreen
 var mode: int = Mode.OFF
 var entry: Dictionary = {}
 var rot_steps := 0
@@ -70,7 +76,16 @@ func _enter_tree() -> void:
 	dock.dress_yards_requested.connect(_dress_yards)
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, dock)
 	set_input_event_forwarding_always_enabled()
-	scene_changed.connect(func(_root): _clear_helpers())
+	map = MapScreen.new()
+	map.setup(get_undo_redo())
+	map.new_level_requested.connect(_make_level_from_map)
+	map.see_3d_requested.connect(func(): EditorInterface.set_main_screen_editor("3D"))
+	map.ride_requested.connect(func():
+		EditorInterface.save_scene()
+		EditorInterface.play_current_scene())
+	EditorInterface.get_editor_main_screen().add_child(map)
+	_make_visible(false)
+	scene_changed.connect(_on_scene_changed)
 	dock.refresh_catalog()
 
 
@@ -80,6 +95,54 @@ func _exit_tree() -> void:
 		remove_control_from_docks(dock)
 		dock.queue_free()
 		dock = null
+	if map:
+		map.queue_free()
+		map = null
+
+
+# --- The Map tab ------------------------------------------------------------
+
+func _has_main_screen() -> bool:
+	return true
+
+
+func _get_plugin_name() -> String:
+	return "Map"
+
+
+func _get_plugin_icon() -> Texture2D:
+	return EditorInterface.get_editor_theme().get_icon("GridMap", "EditorIcons")
+
+
+func _make_visible(on: bool) -> void:
+	if map == null or map.visible == on:
+		return
+	map.visible = on
+	if on:
+		_clear_helpers()
+		map.set_level(EditorInterface.get_edited_scene_root())
+	else:
+		map.leave()
+
+
+## Godot calls this before it saves or plays the level.
+func _apply_changes() -> void:
+	if map and map.visible and map.level == EditorInterface.get_edited_scene_root():
+		map.build_if_changed()
+
+
+func _on_scene_changed(root: Node) -> void:
+	_clear_helpers()
+	if map and map.visible:
+		map.set_level(root)
+
+
+func _make_level_from_map(level_name: String, size: float, hills: int) -> void:
+	var path := _make_level(level_name, size, hills)
+	if path == "":
+		map.set_status(dock.status_text())
+		return
+	map.open_path(path)
 
 
 # --- Dock events ------------------------------------------------------------
@@ -625,33 +688,39 @@ func _clear_helpers() -> void:
 
 # --- Buttons ----------------------------------------------------------------
 
-func _make_level(level_name: String) -> void:
+## Makes a new level from the template and opens it. With a `size`, its
+## ground is that many meters across, with hills (see LevelBuilder.HILLS).
+## Returns its path, or "" if it couldn't be made.
+func _make_level(level_name: String, size := 0.0, hills := 0) -> String:
 	var clean := level_name.strip_edges().to_snake_case().validate_filename()
 	if clean.is_empty():
 		dock.set_status("Type a name for the neighborhood first.")
-		return
+		return ""
 	var path := LEVELS_DIR.path_join(clean + ".tscn")
 	if ResourceLoader.exists(path):
 		dock.set_status("There's already a neighborhood called %s. Opening it." % clean)
 		EditorInterface.open_scene_from_path(path)
-		return
+		return path
 	var template := load(TEMPLATE_SCENE) as PackedScene
 	if template == null:
 		dock.set_status("Couldn't find %s." % TEMPLATE_SCENE)
-		return
+		return ""
 	DirAccess.make_dir_recursive_absolute(LEVELS_DIR)
 	var level := template.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
 	level.name = clean.to_pascal_case()
+	if size > 0.0:
+		LevelBuilder.shape_ground(Placement.find_terrain(level) as Terrain, size, hills, _rng.randi())
 	var packed := PackedScene.new()
 	packed.pack(level)
 	level.free()
 	var err := ResourceSaver.save(packed, path)
 	if err != OK:
 		dock.set_status("Couldn't save %s (error %d)." % [path, err])
-		return
+		return ""
 	EditorInterface.get_resource_filesystem().update_file(path)
 	EditorInterface.open_scene_from_path(path)
 	dock.set_status("Made %s. Pick something and start building!" % path)
+	return path
 
 
 ## Swaps a level's flat ground for hilly ground you can shape.

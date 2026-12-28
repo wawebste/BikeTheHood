@@ -1,0 +1,28 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://props/playground_ground.tscn" id="1_ground"]
+[ext_resource type="PackedScene" path="res://props/swing_set.tscn" id="2_swings"]
+[ext_resource type="PackedScene" path="res://props/slide.tscn" id="3_slide"]
+[ext_resource type="PackedScene" path="res://props/sandbox.tscn" id="4_sandbox"]
+[ext_resource type="PackedScene" path="res://props/bench.tscn" id="5_bench"]
+
+[node name="playground_set" type="Node3D"]
+metadata/builder_category = "Places"
+
+[node name="Ground" parent="." instance=ExtResource("1_ground")]
+transform = Transform3D(1.6, 0, 0, 0, 1, 0, 0, 0, 1.6, 0, 0, 0)
+
+[node name="Swings" parent="." instance=ExtResource("2_swings")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, -3.5)
+
+[node name="Slide" parent="." instance=ExtResource("3_slide")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.8, 0, -1.5)
+
+[node name="Sandbox" parent="." instance=ExtResource("4_sandbox")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 3.5)
+
+[node name="Bench1" parent="." instance=ExtResource("5_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, 0, 8.4)
+
+[node name="Bench2" parent="." instance=ExtResource("5_bench")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3, 0, 8.4)

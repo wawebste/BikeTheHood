@@ -117,7 +117,7 @@ static func _acc_aabb(node: Node, xf: Transform3D, acc: Array) -> void:
 	var my_xf := xf
 	if node is Node3D:
 		my_xf = xf * (node as Node3D).transform
-	if node is VisualInstance3D:
+	if node is VisualInstance3D and not node is Light3D:  # a light's box is as far as it shines
 		var box: AABB = my_xf * (node as VisualInstance3D).get_aabb()
 		acc[0] = box if acc[0] == null else (acc[0] as AABB).merge(box)
 	for child in node.get_children():
