@@ -222,6 +222,16 @@ def skid():
     write("skid", hiss + hum + gravel, -6, loop=True)
 
 
+def shift():
+    # Changing gear: the shifter's click, then the chain dropping onto the
+    # next cog.
+    buf = np.zeros(int(0.22 * RATE))
+    place(buf, click(0.008, 3200.0, body=1500.0), 0.0, 1.0)
+    place(buf, click(0.007, 2400.0, body=850.0), 0.07, 0.8)
+    place(buf, click(0.004, 4200.0), 0.11, 0.35)
+    write("shift", buf, -6)
+
+
 def hop():
     # A quick little "fwip" as the bike pops up.
     s = 0.28
@@ -573,6 +583,7 @@ def main():
     owl()
     ui_sounds()
     car_sounds()
+    shift()  # last, so the sounds above come out the same as before
 
 
 if __name__ == "__main__":

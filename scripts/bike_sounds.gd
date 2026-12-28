@@ -6,7 +6,8 @@ extends Node
 ## * Tires rolling: a hum on the street and sidewalks, a swish on grass and
 ##   dirt, hollow knocks on wood. Louder and higher the faster you go.
 ## * Pedaling: a soft chain whir. Coasting: the tick-tick-tick of the hub.
-## * Skids, bunny hops, landings (bigger drop, bigger thump) and crashes.
+## * A click for every gear change.
+## * Skids (louder and lower the longer the brake is held), bunny hops, landings (bigger drop, bigger thump) and crashes.
 ## * The bell: E on the keyboard, Y on a gamepad.
 
 enum Ground { STREET, GRASS, WOOD }
@@ -51,6 +52,7 @@ func _ready() -> void:
 	add_child(_bell)
 	_bike.hopped.connect(_on_hopped)
 	_bike.landed.connect(_on_landed)
+	_bike.gear_changed.connect(_on_gear_changed)
 	_bike.crash_started.connect(_on_crash)
 	_setup_bell_input()
 
@@ -98,12 +100,14 @@ func _physics_process(delta: float) -> void:
 	# Pedaling whirs the chain; rolling without pedaling ticks the hub.
 	var pedaling := _bike.pedal_input > 0.05 and speed > 0.5 and not _bike.crashed
 	_set_level(_chain, (0.5 + 0.5 * _bike.pedal_input) * minf(speed / 3.0, 1.0) if pedaling else 0.0, delta, 5.0, -10.0)
-	_chain.pitch_scale = clampf(0.7 + speed / 8.0, 0.7, 1.6)
+	_chain.pitch_scale = clampf(0.7 + speed * _bike.pedal_ratio() / 8.0, 0.7, 1.9)
 	var coasting := not pedaling and speed > 0.8 and not _bike.crashed
 	_set_level(_freewheel, minf(speed / 3.0, 1.0) if coasting else 0.0, delta, 8.0, -12.0)
 	_freewheel.pitch_scale = clampf(speed / 4.0, 0.45, 2.4)
 
-	_set_level(_skid, 1.0 if _bike.skidding else 0.0, delta, 12.0, -5.0)
+	var skid := maxf(_bike.skid_amount, _bike.front_skid)
+	_set_level(_skid, lerpf(0.35, 1.0, skid) if skid > 0.0 else 0.0, delta, 12.0, -5.0)
+	_skid.pitch_scale = lerpf(1.2, 0.9, skid)
 	# Air rushing past when going fast (downhill).
 	_set_level(_rush, clampf((speed - 6.0) / 5.0, 0.0, 1.0), delta, 2.0, -10.0)
 	_rush.pitch_scale = 1.4 + clampf((speed - 6.0) / 10.0, 0.0, 0.4)
@@ -138,6 +142,11 @@ func _on_landed(fall_speed: float) -> void:
 	# A little drop is a soft tap, a big jump a solid thump.
 	var hard := clampf((fall_speed - 1.5) / 6.0, 0.0, 1.0)
 	_play("land", lerpf(-16.0, -1.0, hard), lerpf(1.15, 0.9, hard))
+
+
+func _on_gear_changed(gear: int) -> void:
+	# Higher gears click a little higher.
+	_play("shift", -6.0, 0.9 + 0.04 * gear)
 
 
 func _on_crash() -> void:

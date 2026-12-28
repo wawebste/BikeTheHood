@@ -5,6 +5,7 @@ extends Node
 ##
 ## * The bike and helmet colors and the mohawk, picked on the title screen.
 ##   Every BikePlayer with "Use Saved Look" on is painted with them.
+## * The kind of bike: a single speed, or a 6 speed with two brakes.
 ## * Wind and season, sent to every Season node when a level loads.
 ## * Cars driving on the streets (on or off).
 ## * Sound volume and full screen.
@@ -50,6 +51,8 @@ const HELMET_COLORS := [
 var bike_color: int = 0
 var helmet_color: int = 0
 var mohawk: bool = true
+## The player rides a 6 speed (gears, two brakes) instead of a single speed.
+var six_speed: bool = false
 var wind: bool = true
 ## Cars drive around the streets (Traffic nodes).
 var cars: bool = true
@@ -113,8 +116,16 @@ func set_mohawk(on: bool) -> void:
 	_look_updated()
 
 
-## Paints a BikePlayer with the saved colors. BikePlayer calls this itself.
+func set_six_speed(on: bool) -> void:
+	six_speed = on
+	_look_updated()
+
+
+## Paints a BikePlayer with the saved colors, and makes it a single speed or
+## a 6 speed. BikePlayer calls this itself.
 func style_bike(bike: Node) -> void:
+	if bike is BikePlayer:
+		bike.six_speed = six_speed
 	var animator := bike.get_node_or_null("Animator")
 	if animator and animator.has_method("set_look"):
 		animator.set_look(bike_color_value(), helmet_color_value(), mohawk)
@@ -200,6 +211,7 @@ func save() -> void:
 	cfg.set_value("player", "bike_color", BIKE_COLORS[bike_color][0])
 	cfg.set_value("player", "helmet_color", HELMET_COLORS[helmet_color][0])
 	cfg.set_value("player", "mohawk", mohawk)
+	cfg.set_value("player", "six_speed", six_speed)
 	cfg.set_value("world", "wind", wind)
 	cfg.set_value("world", "cars", cars)
 	cfg.set_value("world", "season", Season.NAMES[season].to_lower())
@@ -216,6 +228,7 @@ func _load() -> void:
 	bike_color = _find_color(BIKE_COLORS, cfg.get_value("player", "bike_color", ""), 0)
 	helmet_color = _find_color(HELMET_COLORS, cfg.get_value("player", "helmet_color", ""), 0)
 	mohawk = bool(cfg.get_value("player", "mohawk", true))
+	six_speed = bool(cfg.get_value("player", "six_speed", false))
 	wind = bool(cfg.get_value("world", "wind", true))
 	cars = bool(cfg.get_value("world", "cars", true))
 	season = Season.Kind.AUTUMN
@@ -417,8 +430,11 @@ func _take_photo(path: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	if _travel or get_tree().paused or here() != path:
 		return
+	get_tree().call_group("gear_badge", "hide_for_photo", true)
+	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
+	get_tree().call_group("gear_badge", "hide_for_photo", false)
 	if img == null:
 		return
 	img.convert(Image.FORMAT_RGB8)

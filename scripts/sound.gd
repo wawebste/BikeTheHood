@@ -24,6 +24,7 @@ const STREAMS := {
 	"freewheel": "res://sounds/freewheel.wav",
 	"chain": "res://sounds/chain.wav",
 	"skid": "res://sounds/skid.wav",
+	"shift": "res://sounds/shift.wav",
 	"hop": "res://sounds/hop.wav",
 	"land": "res://sounds/land.wav",
 	"crash": "res://sounds/crash.wav",

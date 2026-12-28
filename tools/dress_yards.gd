@@ -2,7 +2,8 @@ extends SceneTree
 ## Dresses the yards and streets of a level that's already made (mulch,
 ## flower beds, fall leaves, kids' bikes and toys, chalk drawings) and
 ## writes the new YardLife node into the level file, without saving the rest
-## of the level again (so nothing else in the file changes).
+## of the level again. Nothing else in the file changes, except the places of
+## plants, mailboxes and bins that had to move off a driveway.
 ##
 ## Run it from the project folder:
 ##     godot --headless -s tools/dress_yards.gd
@@ -35,7 +36,8 @@ func _dress(path: String) -> void:
 		if n is YardLife:
 			level.remove_child(n)
 			n.free()
-	var life := YardDresser.dress(level)
+	var dresser := YardDresser.new()
+	var life := dresser.run(level)
 	# Save just the YardLife node, then splice it into the level's text.
 	for c in life.get_children():
 		c.owner = life
@@ -50,6 +52,8 @@ func _dress(path: String) -> void:
 	var piece := FileAccess.get_file_as_string(TMP)
 	text = _without_old(text)
 	text = _splice(text, piece)
+	for n in dresser.moved:
+		text = _move(text, level, n)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(text)
 	f.close()
@@ -70,6 +74,24 @@ func _without_old(text: String) -> String:
 	while result.contains("\n\n\n"):
 		result = result.replace("\n\n\n", "\n\n")
 	return result
+
+
+## Writes a moved node's new place into the level's text.
+func _move(text: String, level: Node, n: Node3D) -> String:
+	var parent := String(level.get_path_to(n.get_parent()))
+	var at := text.find("[node name=\"%s\" parent=\"%s\"" % [n.name, parent])
+	if at < 0:
+		push_error("couldn't find %s in the level file" % n.name)
+		return text
+	var start := text.find("\n", at) + 1
+	var end := text.find("\n[", at)
+	var body := text.substr(start, end - start)
+	var line := "transform = " + var_to_str(n.transform)
+	var out := PackedStringArray([line])
+	for l in body.split("\n"):
+		if not l.begins_with("transform = "):
+			out.append(l)
+	return text.substr(0, start) + "\n".join(out) + text.substr(end)
 
 
 func _splice(text: String, piece: String) -> String:

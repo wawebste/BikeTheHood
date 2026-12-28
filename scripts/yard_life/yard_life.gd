@@ -36,7 +36,8 @@ extends Node3D
 			_dress_streets()
 
 ## Concrete joining driveways and walks to the sidewalk, and grass banks
-## softening their edges: strips made by the YardDresser. Each strip is
+## softening their edges: strips made by the YardDresser. They're solid, so
+## the bike rides on top of them. Each strip is
 ## [kind, number of cross-sections, points across, then x y z of every
 ## point, one cross-section after another].
 @export_storage var paving := PackedFloat32Array():
@@ -45,7 +46,9 @@ extends Node3D
 		if is_inside_tree() and _paving_mesh != null:
 			_build_paving.call_deferred()
 
-enum Paving { CONCRETE, GRASS }
+## DECK isn't drawn: it's the top of a house model's own driveway or walk,
+## so the bike and people have something to stand on there.
+enum Paving { CONCRETE, GRASS, DECK }
 
 const GRASS_SHADER := preload("res://shaders/ground_grass.gdshader")
 const PAVEMENT_SHADER := preload("res://shaders/pavement.gdshader")
@@ -65,6 +68,7 @@ var _strip_material: ShaderMaterial
 var _paved := {}  # material name -> ShaderMaterial
 var _check := 0.0
 var _paving_mesh: MeshInstance3D
+var _paving_body: StaticBody3D
 
 
 func _ready() -> void:
@@ -233,12 +237,16 @@ func _build_paving() -> void:
 	if _paving_mesh != null and is_instance_valid(_paving_mesh):
 		_paving_mesh.queue_free()
 	_paving_mesh = null
+	if _paving_body != null and is_instance_valid(_paving_body):
+		_paving_body.queue_free()
+	_paving_body = null
 	if paving.is_empty():
 		return
 	var tools := [SurfaceTool.new(), SurfaceTool.new()]
 	var used := [false, false]
 	for st: SurfaceTool in tools:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var solid := PackedVector3Array()
 	var k := 0
 	while k + 3 <= paving.size():
 		var kind := int(paving[k])
@@ -252,6 +260,11 @@ func _build_paving() -> void:
 				row.append(Vector3(paving[k], paving[k + 1], paving[k + 2]))
 				k += 3
 			rows.append(row)
+		for i in n - 1:
+			for j in m - 1:
+				solid.append_array([rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i][j], rows[i + 1][j + 1], rows[i + 1][j]])
+		if kind == Paving.DECK:
+			continue
 		var st: SurfaceTool = tools[kind]
 		used[kind] = true
 		for i in n - 1:
@@ -263,6 +276,8 @@ func _build_paving() -> void:
 				var down := Vector3.DOWN * 0.35
 				_quad(st, r0[0] + down, r0[0], r1[0], r1[0] + down, false)
 				_quad(st, r0[m - 1], r0[m - 1] + down, r1[m - 1] + down, r1[m - 1], false)
+	if not Engine.is_editor_hint():
+		_make_solid(solid)
 	var mesh := ArrayMesh.new()
 	var mats := [_concrete_material(), _grass_material()]
 	for i in 2:
@@ -278,6 +293,23 @@ func _build_paving() -> void:
 	_paving_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_paving_mesh, false, Node.INTERNAL_MODE_FRONT)
 	_paving_mesh.global_transform = Transform3D.IDENTITY
+
+
+## Collision for the tops of the strips. Their grass banks work as ramps, so
+## the bike rolls up onto a driveway from the lawn without a bump.
+func _make_solid(faces: PackedVector3Array) -> void:
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	_paving_body = StaticBody3D.new()
+	_paving_body.name = "StreetBodyPaving"  # BikeSounds: sounds like the street
+	_paving_body.collision_layer = 1 | StreetNetwork.WALK_LAYER
+	_paving_body.collision_mask = 0
+	_paving_body.add_child(col)
+	add_child(_paving_body, false, Node.INTERNAL_MODE_FRONT)
+	_paving_body.global_transform = Transform3D.IDENTITY
 
 
 ## A quad a-b-c-d (two triangles). A top faces up whichever way it was

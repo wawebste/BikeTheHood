@@ -36,8 +36,11 @@ extends Node
 @export_range(0.0, 1.0) var steer_reduction_at_speed: float = 0.6
 @export var max_lean_degrees: float = 22.0
 @export var hop_pitch_degrees: float = 14.0
-## How far the back of the bike swings out in a skid.
-@export var skid_slide_degrees: float = 18.0
+## How far the nose dips when squeezing the front brake.
+@export var front_brake_dip_degrees: float = 5.0
+## How far the back wheel lifts when the front brake is held long enough to
+## skid (added to the dip).
+@export var front_skid_lift_degrees: float = 9.0
 ## How quickly steering and lean catch up with the input.
 @export var response: float = 8.0
 
@@ -151,10 +154,8 @@ var _last_sway: float = 0.0
 var _last_body_vy: float = 0.0
 var _last_sway_v: float = 0.0
 
-var _skid_yaw: float = 0.0
-var _skid_side: float = 1.0
-var _last_mark: Vector3
-var _marking: bool = false
+var _nose_dip: float = 0.0
+var _last_marks: Array = [null, null]  # back tire, front tire
 var _dust: CPUParticles3D
 
 # Crash animation
@@ -236,7 +237,7 @@ func _process(delta: float) -> void:
 	var blend: float = clampf(response * delta, 0.0, 1.0)
 
 	# Wheels roll at the speed the bike moves.
-	if _front_wheel:
+	if _front_wheel and bike.front_skid <= 0.0:
 		_front_wheel.rotate_object_local(Vector3.RIGHT, speed / _front_radius * delta)
 	# A skidding back tire is locked, so it slides instead of rolling.
 	if _rear_wheel and not bike.skidding:
@@ -266,24 +267,27 @@ func _process(delta: float) -> void:
 	var wobble: float = sin(Time.get_ticks_msec() * 0.006) * deg_to_rad(2.0) * bike.wheelie
 	_wheelie_pitch = ease(bike.wheelie, -1.8) * deg_to_rad(wheelie_degrees) + wobble
 
-	# In a skid the back end swings out, away from the way you're steering.
-	if bike.skidding and not _was_skidding_side_set():
-		_skid_side = -signf(bike.steer_input) if absf(bike.steer_input) > 0.1 else _skid_side
-	var target_yaw: float = _skid_side * deg_to_rad(skid_slide_degrees) * speed_frac if bike.skidding else 0.0
-	_skid_yaw = lerpf(_skid_yaw, target_yaw, clampf(5.0 * delta, 0.0, 1.0))
+	# The front brake throws the weight forward: the nose dips, and holding it
+	# into a skid lifts the back wheel. (BikePlayer turns the bike in skids.)
+	var target_dip: float = 0.0
+	if on_floor and not bike.crashed:
+		target_dip = deg_to_rad(front_brake_dip_degrees) * bike.front_brake_input * grip
+		target_dip += deg_to_rad(front_skid_lift_degrees) * bike.front_skid * grip
+	_nose_dip = lerpf(_nose_dip, target_dip, clampf(9.0 * delta, 0.0, 1.0))
 	# Stopped: tip toward the foot on the ground. Pushing hard standing up:
 	# the bike rocks under the kid, opposite to the way the body sways.
 	_update_stop(delta, speed, on_floor)
 	_stop_lean = -_plant_side * deg_to_rad(stop_lean_degrees) * smoothstep(0.0, 1.0, _stop)
 	var rock: float = -sin(_pedal_phase) * deg_to_rad(sprint_rock_degrees) * _sprint * _pedal_effort
-	var tilt := Basis.from_euler(Vector3(_pitch + _slope_pitch + _wheelie_pitch, _skid_yaw, _lean + _stop_lean + rock))
+	var tilt := Basis.from_euler(Vector3(_pitch + _slope_pitch + _wheelie_pitch - _nose_dip, 0.0, _lean + _stop_lean + rock))
 	# Squash the whole bike a little on a hard landing, cartoon style.
 	var squish: float = clampf(_squash / maxf(landing_squash, 0.001), -1.0, 1.0) * 0.12 * bike_squash
 	var squash_scale := Basis.from_scale(Vector3(1.0 - squish * 0.4, 1.0 + squish, 1.0 - squish * 0.4))
 	lean_node.transform.basis = tilt * squash_scale
 	# A wheelie turns around the back tire, not the middle: lift to keep it on the ground.
 	var hill := Basis(Vector3.RIGHT, _slope_pitch)
-	lean_node.position = hill * Vector3(0.0, sin(_wheelie_pitch), 1.0 - cos(_wheelie_pitch)) * half_wheelbase
+	# The front brake turns it around the front tire the same way.
+	lean_node.position = hill * Vector3(0.0, sin(_wheelie_pitch) + sin(_nose_dip), cos(_nose_dip) - cos(_wheelie_pitch)) * half_wheelbase
 
 	_update_skid_effects()
 	_animate_rider(delta, speed, speed_frac, on_floor)
@@ -302,7 +306,9 @@ func _animate_rider(delta: float, speed: float, speed_frac: float, on_floor: boo
 	# The pedals only go around while pedaling. Coasting keeps the feet still.
 	var pedaling: float = bike.pedal_input if on_floor and not bike.crashed else 0.0
 	_pedal_effort = lerpf(_pedal_effort, pedaling, clampf(6.0 * delta, 0.0, 1.0))
-	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * TAU, 4.0)
+	var cadence: float = maxf(absf(speed) * pedal_turns_per_meter * bike.pedal_ratio() * TAU, 4.0)
+	# Low gears spin the pedals faster, but only so fast.
+	cadence = minf(cadence, 15.0)
 	# Standing up and pushing turns the cranks a little quicker for the speed.
 	cadence *= 1.0 + 0.25 * _sprint
 	_pedal_phase = fposmod(_pedal_phase + pedaling * cadence * delta, TAU)
@@ -483,30 +489,36 @@ func _on_landed(fall_speed: float) -> void:
 		_landing_dust.restart()
 
 
-func _was_skidding_side_set() -> bool:
-	return absf(_skid_yaw) > 0.02
-
-
-## Rubber marks and dust from the back tire while skidding.
+## Rubber marks from both tires, and dust from the back one, while skidding.
 func _update_skid_effects() -> void:
-	if _rear_wheel == null:
-		return
-	var contact: Vector3 = _rear_wheel.global_position - lean_node.global_transform.basis.y * _rear_radius
+	if _rear_wheel:
+		var contact := _tire_mark(0, _rear_wheel, _rear_radius, bike.skid_amount)
+		if _dust:
+			_dust.global_position = contact + Vector3.UP * 0.05
+			_dust.emitting = bike.skidding
+			# A bigger skid kicks up bigger, faster puffs.
+			_dust.scale_amount_max = lerpf(0.8, 2.0, bike.skid_amount)
+			_dust.initial_velocity_max = lerpf(0.8, 1.8, bike.skid_amount)
+	if _front_wheel:
+		_tire_mark(1, _front_wheel, _front_radius, bike.front_skid)
+
+
+# Draws one tire's skid mark, wider and darker for a bigger skid. Returns the
+# spot where the tire touches the ground.
+func _tire_mark(tire: int, wheel: Node3D, radius: float, amount: float) -> Vector3:
+	var contact: Vector3 = wheel.global_position - lean_node.global_transform.basis.y * radius
 	var hit := {}
-	if bike.skidding:
+	if amount > 0.0:
 		var query := PhysicsRayQueryParameters3D.create(contact + Vector3.UP * 0.4, contact + Vector3.DOWN * 0.4)
 		query.exclude = [bike.get_rid()]
 		hit = bike.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit:
-		if _marking and skid_marks:
-			skid_marks.add_mark(_last_mark, hit.position, hit.normal)
-		_last_mark = hit.position
-		_marking = true
+		if _last_marks[tire] != null and skid_marks:
+			skid_marks.add_mark(_last_marks[tire], hit.position, hit.normal, amount)
+		_last_marks[tire] = hit.position
 	else:
-		_marking = false
-	if _dust:
-		_dust.global_position = contact + Vector3.UP * 0.05
-		_dust.emitting = bike.skidding
+		_last_marks[tire] = null
+	return contact
 
 
 ## Falling over after a crash, dizzy stars, and hopping back on.
@@ -533,7 +545,7 @@ func _animate_crash(delta: float) -> void:
 	else:
 		tip = 1.0 - ease(clampf((t - get_up) / 0.5, 0.0, 1.0), -2.0)
 	_lean = -bike.crash_side * deg_to_rad(70.0) * tip
-	_skid_yaw = 0.0
+	_nose_dip = 0.0
 	_wheelie_pitch = 0.0
 	lean_node.transform.basis = Basis.from_euler(Vector3(0.0, 0.0, _lean))
 	lean_node.position = Vector3.ZERO
