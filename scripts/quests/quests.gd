@@ -53,8 +53,8 @@ func _ready() -> void:
 	life = get_parent()
 	player = life.player
 	_jobs = Quest.all()
-	map = StreetMap.of(life.level())
-	book = AddressBook.of(life, map)
+	map = life.street_map()
+	book = life.address_book()
 	if player == null or book.addresses.size() < 2 or _jobs.is_empty():
 		set_physics_process(false)
 		return

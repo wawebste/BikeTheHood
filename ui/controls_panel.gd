@@ -20,7 +20,7 @@ const BOTH := [
 	["Steer", "A D or ← →", "Left stick"],
 	["Bunny hop (hold = higher)", "Space", "B"],
 	["Wheelie (hold)", "Shift", "X"],
-	["Ring the bell, take a job", "E", "Y"],
+	["Ring the bell (jobs, friends)", "E", "Y"],
 	["Open the map", "M", "D-pad up"],
 	["Look around", "Mouse", "Right stick"],
 	["Pause", "Esc", "Menu ☰"],

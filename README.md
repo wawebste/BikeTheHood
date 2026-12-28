@@ -23,7 +23,7 @@ A neighborhood biking game for kids, built with **Godot 4** (4.4 or newer).
 | Steer | A D or ← → | Left stick |
 | Bunny hop (hold for a higher hop) | Space | B (right button) |
 | Wheelie (hold) | Shift | X (left button) |
-| Ring the bell, say yes to a job | E | Y |
+| Ring the bell (say yes to a job, ask a friend to ride) | E | Y |
 | Open the map | M | D-pad up, or View |
 | Look around | Mouse (click the game window first) | Right stick (click it to snap back) |
 | Pause menu | Esc | Start / Menu (☰) |
@@ -287,6 +287,24 @@ houses. It all works by itself in neighborhoods you make, too:
 
 The code is in `scripts/quests/`, the map is `ui/street_map_view.gd` and the
 cards are `ui/quest_hud.gd`.
+
+## Riding with friends
+
+![Asking at a house, a friend coming out, riding together and saying goodbye](docs/images/riding_with_friends.jpg)
+
+A kid lives in every house but yours. **Stop out front and ring the bell**: one
+time in three they can play. They ride out from behind the house, keep you
+company for two and a half to four minutes, then say goodbye and ride home.
+The other times someone tells you why they can't, and you can ask there again
+after a minute.
+
+Up to two friends can ride along, one on each side. Where there's no room
+beside you they drop in behind, right where your bike went. You can do jobs
+together; at your own house the bell is only for jobs.
+
+To change the odds, how long they stay, the names or what they say, edit the
+top of `scripts/friends/friends.gd`. To turn friends off in a level, add a
+NeighborhoodLife node and untick **Friends**.
 
 ## Building a neighborhood
 
