@@ -362,6 +362,10 @@ func set_status(text: String) -> void:
 	_status.text = text
 
 
+func status_text() -> String:
+	return _status.text
+
+
 func selected_entry() -> Dictionary:
 	var sel := _list.get_selected_items()
 	if sel.is_empty():
