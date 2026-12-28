@@ -1,8 +1,9 @@
 extends Node3D
-## The start screen. The real test street plays behind the menu (wind, falling
+## The start screen. The neighborhood you last rode in plays behind the menu (wind, falling
 ## leaves, the day going by) with the player's bike parked in the road.
 ##
 ## * Ride!     the camera swoops down behind the bike and you ride off.
+## * Neighborhoods  pick somewhere else to ride (see TravelScreen).
 ## * My Bike   pick bike and helmet colors; the parked bike changes as you pick.
 ## * Settings  graphics quality, windy trees, season, sound, full screen.
 ## * Quit      (hidden on Steam Deck, where Steam has its own quit).
@@ -22,7 +23,7 @@ extends Node3D
 ## How long the swoop down behind the bike takes when you press Ride.
 @export var ride_swoop_seconds := 1.4
 
-@onready var bike: BikePlayer = $Street/BikePlayer
+var bike: BikePlayer
 @onready var camera: Camera3D = $Camera
 
 var _ui: Control
@@ -32,6 +33,9 @@ var _bike_panel: BikePanel
 var _settings: SettingsPanel
 var _hint: Label
 var _ride_button: Button
+var _places_button: Button
+var _bike_button: Button
+var _settings_button: Button
 var _shot := 0.0  # 0 = menu shot, 1 = bike picker shot
 var _shot_tween: Tween
 var _time := 0.0
@@ -40,7 +44,15 @@ var _riding := false
 
 func _ready() -> void:
 	Game.in_title_menu = true
+	var level := load(Game.neighborhood) as PackedScene
+	if level == null:
+		level = load(Neighborhoods.DEFAULT)
+	var street := level.instantiate()
+	street.name = "Street"
+	bike = Neighborhoods.bike_in(street)
 	bike.controls_enabled = false
+	add_child(street)
+	move_child(street, 0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	camera.make_current()
 	_build_ui()
@@ -113,15 +125,16 @@ func _build_ui() -> void:
 	column.add_child(stack)
 
 	_menu = VBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 18)
+	_menu.add_theme_constant_override("separation", 12)
 	stack.add_child(_menu)
 	_ride_button = KidTheme.make_button("Ride!")
 	_ride_button.add_theme_font_size_override("font_size", 52)
 	_ride_button.custom_minimum_size = Vector2(340, 96)
 	_ride_button.pressed.connect(_ride)
 	_menu.add_child(_ride_button)
-	_add_menu_button("My Bike", _open_bike)
-	_add_menu_button("Settings", _open_settings)
+	_places_button = _add_menu_button("Neighborhoods", _open_neighborhoods)
+	_bike_button = _add_menu_button("My Bike", _open_bike)
+	_settings_button = _add_menu_button("Settings", _open_settings)
 	if not Graphics.is_steam_deck():
 		_add_menu_button("Quit", func(): get_tree().quit())
 
@@ -187,10 +200,24 @@ func _logo_label(text: String, size: int, color: Color) -> Label:
 	return l
 
 
-func _add_menu_button(text: String, action: Callable) -> void:
+func _add_menu_button(text: String, action: Callable) -> Button:
 	var b := KidTheme.make_button(text)
 	b.pressed.connect(action)
 	_menu.add_child(b)
+	return b
+
+
+func _open_neighborhoods() -> void:
+	Game.open_neighborhoods()
+
+
+## Game calls this when "Where to ride?" closes without going anywhere new.
+## `ride`: the player picked the neighborhood they're looking at.
+func neighborhoods_closed(ride: bool) -> void:
+	if ride:
+		_ride()
+	else:
+		_places_button.grab_focus()
 
 
 func _open_bike() -> void:
@@ -214,7 +241,7 @@ func _back_to_menu() -> void:
 	_settings.visible = false
 	_menu.visible = true
 	_show_logo(true)
-	(_menu.get_child(1) if from_bike else _menu.get_child(2)).grab_focus()
+	(_bike_button if from_bike else _settings_button).grab_focus()
 	_move_to_shot(0.0)
 
 

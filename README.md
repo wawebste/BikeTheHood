@@ -40,10 +40,11 @@ in the **Camera** group on the BikePlayer node.
 
 ![Start screen](docs/images/title_menu.jpg)
 
-`scenes/title_screen.tscn` is the game's first scene. The real neighborhood
-plays behind the menu, with the player's bike parked in the road.
+`scenes/title_screen.tscn` is the game's first scene. The neighborhood
+you last rode in plays behind the menu, with the player's bike parked in the road.
 
 * **Ride!** swoops the camera down behind the bike and hands you the controls.
+* **Neighborhoods** opens "Where to ride?" (see Neighborhoods, below).
 * **My Bike** picks the bike color, helmet color and mohawk. The parked bike
   changes as you move over the colors.
 * **Settings**: graphics quality (same as F7), windy trees, season, sound
@@ -52,7 +53,8 @@ plays behind the menu, with the player's bike parked in the road.
 
 Menus work with a mouse, the keyboard (arrows, Enter, Esc) and a gamepad
 (D-pad or left stick, A to choose, B to go back). In a level, Esc or Start
-opens the pause menu (Keep Riding, Settings, Start Screen).
+opens the pause menu (Keep Riding, Neighborhoods, How to Ride, Settings,
+Start Screen).
 
 All choices are saved in `user://settings.cfg` by the **Game** autoload
 (`scripts/game.gd`), so they're the same next time. On Windows that's
@@ -66,6 +68,41 @@ A BikePlayer with **Use Saved Look** off keeps its own colors, for bikes that
 aren't the player's. **Controls Enabled** off parks the bike (the start screen
 uses this).
 
+## Neighborhoods
+
+![Where to ride?](docs/images/where_to_ride.jpg)
+
+The game can have as many neighborhoods as you like. **Where to ride?** shows
+a card for each one; pick a card and a loading screen comes up while the
+place gets ready. There are three ways there:
+
+* **Neighborhoods** on the start screen,
+* **Neighborhoods** in the pause menu,
+* riding through a **gate**. In Acorn Hills, take the dirt trail beside the
+  corner store into the woods. In Maple Block, ride south past the corner
+  behind where you start.
+
+**Your own levels show up by themselves.** Anything in `scenes/levels/`,
+where the Builder's **New neighborhood...** saves, gets a card named after
+its file (`maple_street.tscn` is "Maple Street"). The first time you ride
+there the game takes a photo for the card. To choose the name, a line about
+the place, the picture and the order yourself, make a **NeighborhoodInfo**
+next to the level: in the FileSystem panel, right click the folder, **Create
+New → Resource → NeighborhoodInfo**, and save it as
+`maple_street_info.tres`. The two that come with the game are
+`scenes/neighborhood_info.tres` and `scenes/test_street_info.tres`; change
+their names there.
+
+To put a gate in a level, place **neighborhood_gate** (under Props in the
+Builder) with the writing facing the riders coming up to it, and about 8 m of
+flat, open ground in front. It lets the player choose where to go; to make it
+lead to one place, click it and set **Goes To** in the Inspector. Riding out
+of one gate brings you in at the other neighborhood's gate, if it has one.
+
+The code is in `scripts/neighborhoods.gd` (finding levels), `scripts/game.gd`
+(`travel_to`), `ui/travel_screen.gd` (both screens) and
+`scripts/neighborhood_gate.gd`.
+
 ## Folder layout
 
 | Folder | What's in it |
@@ -73,7 +110,7 @@ uses this).
 | `assets/` | The original `.glb` models exported from Blender. |
 | `props/` | One ready-to-use scene per model. **Build levels from these, not from `assets/`.** |
 | `scenes/` | Levels and the player. `neighborhood.tscn` is the default neighborhood (with its built streets in `neighborhood_streets.res`), `test_street.tscn` the older grid street, `levels/` holds the ones you make. |
-| `tools/` | `make_neighborhood.gd` builds the default neighborhood; `add_hardhat_hollow.gd` adds the construction site to one; `blender/` makes the models. |
+| `tools/` | `make_neighborhood.gd` builds the default neighborhood; `add_hardhat_hollow.gd` adds the construction site to one; `add_neighborhood_gate.gd` added the trails and gates; `blender/` makes the models. |
 | `scripts/` | Game code (`bike_player.gd`, `bike_animator.gd`, `rider_rig.gd`, `road_grid.gd`). |
 | `addons/neighborhood_builder/` | The Builder panel (an editor plugin). |
 | `looks/` | Sky and light settings: `autumn_overcast.tres` and `summer_sunny.tres`. |
