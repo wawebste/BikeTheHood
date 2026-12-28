@@ -161,6 +161,23 @@ func _ready() -> void:
 		game.style_bike(self)
 
 
+## Puts the bike somewhere else, standing still, with the camera behind it.
+func place(at: Transform3D) -> void:
+	global_transform = at
+	velocity = Vector3.ZERO
+	speed = 0.0
+	if crashed:
+		crashed = false
+		crash_ended.emit()
+	_prev_xform = at
+	_curr_xform = at
+	_smooth.global_transform = at
+	_cam_yaw = 0.0
+	_cam_pitch = 0.0
+	camera.global_position = _camera_target()
+	camera.look_at(_look_point(), Vector3.UP)
+
+
 func _physics_process(delta: float) -> void:
 	if crashed:
 		_crash_physics(delta)

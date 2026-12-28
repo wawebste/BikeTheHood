@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="NeighborhoodInfo" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/neighborhood_info.gd" id="1"]
+[ext_resource type="Texture2D" path="res://scenes/neighborhood_card.jpg" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Acorn Hills"
+blurb = "Winding streets, a park and a dig site"
+picture = ExtResource("2")
+order = 1
