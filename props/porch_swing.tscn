@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/porch_swing.glb" id="1_cw1sm"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lhqh4"]
+size = Vector3(2.04, 1.99891, 1.07749)
+
+[node name="porch_swing" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_cw1sm")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.999453, 0)
+shape = SubResource("BoxShape3D_lhqh4")

@@ -212,6 +212,11 @@ func _shader_for(base: Material) -> Material:
 	return null
 
 
+## The road, curb and sidewalk materials (Weather makes them wet).
+func pavement_materials() -> Array:
+	return _paved.values()
+
+
 # --- Paving strips ------------------------------------------------------------
 
 func clear_paving() -> void:

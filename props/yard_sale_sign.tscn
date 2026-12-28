@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/yard_sale_sign.glb" id="1_prqhm"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8mu83"]
+size = Vector3(1.26364, 2.156, 0.26)
+
+[node name="yard_sale_sign" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_prqhm")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.111819, 1.078, 0)
+shape = SubResource("BoxShape3D_8mu83")

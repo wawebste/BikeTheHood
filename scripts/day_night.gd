@@ -51,6 +51,9 @@ extends Node
 ## the kid), so you can see where you're going on a dark street.
 @export var bike_light := true
 
+## How gray the weather is (0-1): Weather turns this up in the rain.
+var weather_dim := 0.0
+
 ## The time of day right now, in hours (0-24).
 var time := 14.5
 
@@ -132,7 +135,7 @@ func _apply() -> void:
 		# Warmer and dimmer near sunrise and sunset
 		var low := 1.0 - smoothstep(0.0, 20.0, h)
 		var sun_color := day_color.lerp(Color(1.0, 0.62, 0.38), low * 0.8)
-		var sun_energy := day_energy * clampf(h / 10.0, 0.0, 1.0)
+		var sun_energy := day_energy * clampf(h / 10.0, 0.0, 1.0) * (1.0 - 0.7 * weather_dim)
 		if h > 0.0:
 			_sun.rotation = Vector3(-height, yaw, 0.0)
 			_sun.light_color = sun_color
@@ -179,9 +182,10 @@ func _dim(env: Environment, day: float) -> void:
 		}
 	var base: Dictionary = _env_base[env]
 	var k := lerpf(night_sky, 1.0, day)
-	env.background_energy_multiplier = base.bg * k
-	env.ambient_light_energy = base.ambient * lerpf(night_sky, 1.0, day)
-	env.fog_light_energy = base.fog * k
+	var gray := 1.0 - 0.2 * weather_dim * day
+	env.background_energy_multiplier = base.bg * k * gray
+	env.ambient_light_energy = base.ambient * lerpf(night_sky, 1.0, day) * gray
+	env.fog_light_energy = base.fog * k * gray
 	env.fog_light_color = night_fog.lerp(base.fog_color, day)
 	env.tonemap_exposure = base.exposure
 	# Turn the sky from daytime grey/blue to a deep night blue
@@ -192,8 +196,9 @@ func _dim(env: Environment, day: float) -> void:
 				sky_mat.ground_horizon_color, sky_mat.ground_bottom_color]
 		var sb: Array = _sky_base[sky_mat]
 		var dusk := smoothstep(0.0, 0.6, day)
-		sky_mat.sky_top_color = night_sky_top.lerp(sb[0], dusk)
-		sky_mat.sky_horizon_color = night_sky_horizon.lerp(sb[1], dusk)
+		var rain_sky := Color(0.5, 0.54, 0.6)
+		sky_mat.sky_top_color = night_sky_top.lerp(sb[0].lerp(rain_sky, weather_dim * 0.85), dusk)
+		sky_mat.sky_horizon_color = night_sky_horizon.lerp(sb[1].lerp(rain_sky * 1.15, weather_dim * 0.85), dusk)
 		sky_mat.ground_horizon_color = night_sky_horizon.lerp(sb[2], dusk)
 		sky_mat.ground_bottom_color = night_sky_top.lerp(sb[3], dusk)
 

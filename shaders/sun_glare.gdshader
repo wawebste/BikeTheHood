@@ -4,7 +4,7 @@
 // * everything a bit washed out and warm, more when you face the sun,
 // * heat shimmer over the far street.
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_add, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
@@ -86,5 +86,8 @@ void fragment() {
 	float face = facing * facing * strength * (0.35 + 0.65 * vis);
 	col = mix(col, col * 0.85 + sun_color * 0.32, face * 0.35 * wash);
 	col += flare * lit * sun_in_front + ghosts * lit * facing;
-	ALBEDO = col;
+	// Only add the change. The screen picture used here has no see-through
+	// things in it (clouds, water, rain, fireflies): replacing the whole
+	// picture would wipe them out.
+	ALBEDO = col - textureLod(screen_tex, uv, 0.0).rgb;
 }

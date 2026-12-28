@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/pinwheel.glb" id="1_fx32b"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_0vnj0"]
+size = Vector3(0.4, 0.903106, 0.108714)
+
+[node name="pinwheel" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_fx32b")]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.49012e-08, 0.451553, 0.024357)
+shape = SubResource("BoxShape3D_0vnj0")

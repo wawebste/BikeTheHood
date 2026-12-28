@@ -12,6 +12,8 @@ extends Node
 ##   the Ambience node, which follows the time of day of the level's
 ##   DayNight node.
 ## * Driving cars hum and honk, and people shout "CAR!!!" (see Traffic).
+## * The ice cream truck's tune, wind chimes, sprinklers, rain and the rest
+##   of the neighborhood's little noises (see scripts/life/).
 ##
 ## The sounds are in sounds/ and are made by tools/audio/make_sounds.py.
 ## How loud everything is comes from the Volume setting (Game.volume), which
@@ -52,6 +54,16 @@ const STREAMS := {
 	"shout_car_kid1": "res://sounds/shout_car_kid1.wav",
 	"shout_car_kid2": "res://sounds/shout_car_kid2.wav",
 	"shout_car_adult": "res://sounds/shout_car_adult.wav",
+	"ice_cream_jingle": "res://sounds/ice_cream_jingle.wav",
+	"chime_1": "res://sounds/chime_1.wav",
+	"chime_2": "res://sounds/chime_2.wav",
+	"chime_3": "res://sounds/chime_3.wav",
+	"sprinkler": "res://sounds/sprinkler.wav",
+	"flutter": "res://sounds/flutter.wav",
+	"splash": "res://sounds/splash.wav",
+	"rain": "res://sounds/rain.wav",
+	"trash_dump": "res://sounds/trash_dump.wav",
+	"yum": "res://sounds/yum.wav",
 }
 
 ## Most one-shot sounds in the world at once (Steam Deck friendly).

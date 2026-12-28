@@ -12,6 +12,7 @@ var first_focus: Control
 var _graphics: Button
 var _wind: Button
 var _cars: Button
+var _rain: Button
 var _season: Button
 var _fullscreen: Button
 var _volume: HSlider
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_graphics = _add_button(box, _cycle_graphics)
 	_wind = _add_button(box, func(): Game.set_wind(not Game.wind); _refresh())
 	_cars = _add_button(box, func(): Game.set_cars(not Game.cars); _refresh())
+	_rain = _add_button(box, func(): Game.set_rain(not Game.rain); _refresh())
 	_season = _add_button(box, _cycle_season)
 
 	var sound := HBoxContainer.new()
@@ -87,5 +89,6 @@ func _refresh() -> void:
 	_graphics.text = "Graphics: " + QUALITY_HINTS[Graphics.quality]
 	_wind.text = "Windy trees: " + ("On" if Game.wind else "Off")
 	_cars.text = "Cars driving: " + ("On" if Game.cars else "Off")
+	_rain.text = "Rain showers: " + ("On" if Game.rain else "Off")
 	_season.text = "Season: " + Season.NAMES.get(Game.season, "Autumn")
 	_fullscreen.text = "Full screen: " + ("On" if Game.fullscreen else "Off")
