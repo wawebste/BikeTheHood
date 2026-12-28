@@ -8,7 +8,8 @@ extends RefCounted
 ## (as PropScatter batches under one YardLife node):
 ## * mulch around the street trees and many yard trees,
 ## * flower beds along the front of houses, bushes, hostas, ferns and fall mums,
-## * concrete joining driveways and front walks to the sidewalk,
+## * concrete joining driveways and front walks to the sidewalk (plants,
+##   mailboxes and bins standing there move onto the grass beside it),
 ## * fall leaves in the gutters, over the grass strips and on the sidewalks,
 ## * at some houses, the things kids leave out: bikes dropped in the grass or
 ##   on a kickstand, a scooter, a wagon, a trike, balls, a skateboard, and
@@ -32,6 +33,12 @@ const RAISE := StreetNetwork.RAISE
 ## Middle of the grass strip and of the sidewalk.
 const STRIP_MID := (StreetNetwork.CURB + StreetNetwork.STRIP) * 0.5
 const WALK_MID := (StreetNetwork.STRIP + StreetNetwork.WALK) * 0.5
+
+## Driveways and walks stay this far above the ground (meters).
+const CLEAR := 0.04
+## Things that get moved off driveways and front walks: props whose file
+## names start with these.
+const OFF_DRIVEWAYS := ["shrub_", "bush_", "hedge_", "flower_bed", "mailbox", "trash_bin"]
 
 ## Prop -> [seasons, draw distance, shadows, batch size, (wobble, night glow)].
 const KINDS := {
@@ -101,6 +108,9 @@ var terrain: Terrain
 var rng := RandomNumberGenerator.new()
 var life: YardLife
 var counts := {}
+## The things _clear_driveways() moved.
+var moved: Array[Node3D] = []
+var _tree_spots: Array[Vector3] = []
 var _scatters := {}
 ## Spots already used: [Vector2 center, radius].
 var _used: Array = []
@@ -127,6 +137,9 @@ func run(lvl: Node3D) -> YardLife:
 	if net != null:
 		net.ensure_field()
 	_make_node()
+	for t: Node3D in _trees():
+		_tree_spots.append(t.global_position)
+	_clear_driveways()
 	_note_what_is_there()
 	if net != null:
 		_street_trees()
@@ -138,7 +151,7 @@ func run(lvl: Node3D) -> YardLife:
 		_sidewalk_chalk()
 	# Its own dice, so the rest of the yards stay as they were.
 	SeasonDecor.new(self).run()
-	print("YardDresser: ", counts)
+	print("YardDresser: ", counts, ", moved off driveways: ", moved.size())
 	return life
 
 
@@ -248,6 +261,7 @@ func _info_for(path: String) -> Dictionary:
 		var paved := []
 		var drive := AABB()
 		var walk := AABB()
+		var tops := []  # [walk or drive, triangle's street end z, top y]
 		var has_drive := false
 		var has_walk := false
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -276,14 +290,22 @@ func _info_for(path: String) -> Dictionary:
 					if mat_name == "DrivewayConcrete":
 						drive = tri_box if not has_drive else drive.merge(tri_box)
 						has_drive = true
+						tops.append(["drive", tri_box.end.z, tri_box.end.y])
 					elif mat_name == "Concrete" and (a.z + b.z + c.z) / 3.0 > info.front:
 						walk = tri_box if not has_walk else walk.merge(tri_box)
 						has_walk = true
+						tops.append(["walk", tri_box.end.z, tri_box.end.y])
 					if mat_name != "LawnRaised":
 						paved.append(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)]))
 		info.paved = paved
 		info.drive = drive if has_drive else null
 		info.walk = walk if has_walk else null
+		# How high each one is at its street end (a walk can start with steps).
+		info.drive_y = -1.0e9
+		info.walk_y = -1.0e9
+		for t in tops:
+			if t[1] > (info[t[0]] as AABB).end.z - 0.15:
+				info[t[0] + "_y"] = maxf(info[t[0] + "_y"], t[2])
 	inst.free()
 	_house_info[path] = info
 	return info
@@ -472,7 +494,7 @@ func _dress_house(house: Node3D, info: Dictionary) -> void:
 	for key in ["drive", "walk"]:
 		if info[key] == null:
 			continue
-		_join_to_sidewalk(house, flat, info[key])
+		_join_to_sidewalk(house, flat, info[key], info[key + "_y"])
 
 	if info.raised_yard:
 		# Craftsman houses have their own raised lawn with a wall: leaves on
@@ -602,59 +624,54 @@ func _line_near(p: Vector3):
 
 
 ## Lays concrete from a driveway or walk (rect in the house's space) out to
-## the sidewalk: one smooth strip that starts level with the driveway, hugs
-## the yard (sloping both ways with it) and meets the sidewalk flush. Grass
-## banks soften the edges where the house's driveway or walk sits up above
-## the lawn.
-func _join_to_sidewalk(house: Node3D, flat: Transform3D, r: AABB) -> void:
+## the sidewalk: one smooth strip that starts level with the driveway, stays
+## just above the yard (sloping both ways with it) and meets the sidewalk
+## flush. Grass banks soften the edges where it sits up above the lawn.
+## `top_y` is how high the driveway or walk is at its street end.
+func _join_to_sidewalk(house: Node3D, flat: Transform3D, r: AABB, top_y: float) -> void:
 	if net == null or terrain == null:
 		return
 	var xc := r.get_center().x
 	var half := r.size.x * 0.5 - 0.03
-	var z0 := r.end.z - 0.08
-	var top := house.global_position.y + r.end.y
-	# The model's own driveway or walk: soften its sides with grass banks.
+	var top := house.global_position.y + top_y
+	# The model's own driveway or walk: something to ride on (the model has
+	# none), and grass banks along its sides.
 	var front: float = _house_info[house.scene_file_path].front
-	for sx: float in [-1.0, 1.0]:
-		var bank := []
-		var z := maxf(r.position.z, front - 0.5)
-		while z <= r.end.z + 0.001:
-			var inner := flat * Vector3(xc + sx * (half + 0.02), 0.0, z)
-			var outer := flat * Vector3(xc + sx * (half + 0.65), 0.0, z)
-			inner.y = top - 0.01
-			outer.y = terrain.height_at(outer) - 0.03
-			bank.append(PackedVector3Array([inner, outer]))
-			z += 0.5
-		if bank.size() >= 2:
-			life.add_paving(YardLife.Paving.GRASS, bank)
-	var start := flat * Vector3(xc, 0.0, z0)
-	if _d(start) < WALK:
-		return
-	# Find where the middle reaches the sidewalk.
-	var end_z := z0
-	var hit := false
-	while end_z < z0 + 14.0:
-		end_z += 0.1
-		if _d(flat * Vector3(xc, 0.0, end_z)) < WALK - 0.08:
-			hit = true
-			break
-	if not hit:
+	var deck := []
+	var z := maxf(r.position.z, front - 0.5)
+	while z <= r.end.z + 0.001:
+		var a := flat * Vector3(xc - half, 0.0, z)
+		var b := flat * Vector3(xc + half, 0.0, z)
+		a.y = top
+		b.y = top
+		deck.append(PackedVector3Array([a, b]))
+		z += 0.5
+	_add_banks(deck)
+	# Its street end, and a ramp down to the ground there.
+	for step: float in [0.0, 0.6]:
+		var a := flat * Vector3(xc - half, 0.0, r.end.z + step)
+		var b := flat * Vector3(xc + half, 0.0, r.end.z + step)
+		a.y = top if step == 0.0 else minf(top, terrain.height_at(a) - 0.03)
+		b.y = top if step == 0.0 else minf(top, terrain.height_at(b) - 0.03)
+		deck.append(PackedVector3Array([a, b]))
+	life.add_paving(YardLife.Paving.DECK, deck)
+	var z0 := r.end.z - 0.08
+	var end_z := _join_end(flat, r)
+	if is_nan(end_z):
 		return
 	var length := end_z - z0
-	# Points every half meter or so, along and across, so the ground never
-	# pokes up through the middle.
+	# Points every half meter or so, along and across.
 	var steps := maxi(2, ceili(length / 0.5))
 	var across := maxi(2, ceili(half * 2.0 / 0.5) + 1)
 	var rows := []
 	for i in steps + 1:
 		var t := float(i) / steps
-		var z := z0 + length * t
 		var along := length * t
 		var row := PackedVector3Array()
 		for j in across:
-			var p := flat * Vector3(xc - half + half * 2.0 * j / (across - 1), 0.0, z)
+			var p := flat * Vector3(xc - half + half * 2.0 * j / (across - 1), 0.0, z0 + along)
 			var walk_h := net.surface_height_at(p) + 0.003
-			var h := terrain.height_at(p) + 0.04
+			var h := terrain.height_at(p) + CLEAR
 			# Ease in from the driveway and out onto the sidewalk.
 			h = lerpf(top, h, smoothstep(0.0, 1.2, along))
 			h = lerpf(h, walk_h, smoothstep(length - 1.0, length, along))
@@ -663,9 +680,170 @@ func _join_to_sidewalk(house: Node3D, flat: Transform3D, r: AABB) -> void:
 			p.y = h
 			row.append(p)
 		rows.append(row)
+	_lift_off_ground(rows)
 	life.add_paving(YardLife.Paving.CONCRETE, rows)
+	_add_banks(rows)
 	var center := flat * Vector3(xc, 0.0, z0 + length * 0.5)
 	_used.append([Vector2(center.x, center.z), minf(half * 2.0, length) * 0.5])
+
+
+## How far the middle of a driveway or walk runs (its z in the house's space)
+## before it reaches the sidewalk. NAN if there is no sidewalk in front.
+func _join_end(flat: Transform3D, r: AABB) -> float:
+	var xc := r.get_center().x
+	var z := r.end.z - 0.08
+	if net == null or _d(flat * Vector3(xc, 0.0, z)) < WALK:
+		return NAN
+	var stop := z + 14.0
+	while z < stop:
+		z += 0.1
+		if _d(flat * Vector3(xc, 0.0, z)) < WALK - 0.08:
+			return z
+	return NAN
+
+
+## Raises concrete wherever the ground would come up through it. The ground
+## bends every 2 m, not where the concrete does, so this looks between the
+## concrete's points too. The bumps that makes are smoothed out over the
+## points around them.
+func _lift_off_ground(rows: Array) -> void:
+	var n := rows.size()
+	var m: int = (rows[0] as PackedVector3Array).size()
+	for pass_no in 5:
+		if pass_no > 0:
+			# Smooth, but only upward, so nothing sinks back into the ground.
+			var old := rows.duplicate(true)
+			for i in range(1, n - 1):
+				for j in m:
+					if _d(old[i][j]) < WALK:
+						continue
+					var side: float = (old[i][maxi(j - 1, 0)].y + old[i][mini(j + 1, m - 1)].y) * 0.5
+					var ends: float = (old[i - 1][j].y + old[i + 1][j].y) * 0.5
+					var row: PackedVector3Array = rows[i]
+					row[j].y = maxf(row[j].y, (old[i][j].y * 2.0 + side + ends) * 0.25)
+					rows[i] = row
+		var need := {}
+		for i in n - 1:
+			for j in m - 1:
+				var a: Vector3 = rows[i][j]
+				var b: Vector3 = rows[i][j + 1]
+				var c: Vector3 = rows[i + 1][j + 1]
+				var d: Vector3 = rows[i + 1][j]
+				var up := 0.0
+				for u in 5:
+					for v in 5:
+						var p := a.lerp(b, u / 4.0).lerp(d.lerp(c, u / 4.0), v / 4.0)
+						if _d(p) >= WALK - 0.05:
+							up = maxf(up, terrain.height_at(p) + CLEAR - p.y)
+				if up > 0.0:
+					for at: Vector2i in [Vector2i(i, j), Vector2i(i, j + 1), Vector2i(i + 1, j + 1), Vector2i(i + 1, j)]:
+						need[at] = maxf(need.get(at, 0.0), up)
+		for at: Vector2i in need:
+			var row: PackedVector3Array = rows[at.x]
+			row[at.y].y += need[at]
+			rows[at.x] = row
+
+
+## Grass sloping down to the lawn from both sides of a strip of concrete.
+func _add_banks(rows: Array) -> void:
+	for right in [false, true]:
+		var bank := []
+		for row: PackedVector3Array in rows:
+			var edge := row[row.size() - 1] if right else row[0]
+			var other := row[0] if right else row[row.size() - 1]
+			var out := edge - other
+			out.y = 0.0
+			var inner := edge - out.normalized() * 0.01 + Vector3.DOWN * 0.01
+			var outer := edge + out.normalized() * 0.63
+			if _d(edge) < WALK or _d(outer) < WALK:
+				break  # the sidewalk's own edge from here on
+			outer.y = terrain.height_at(outer) - 0.03
+			bank.append(PackedVector3Array([inner, outer]))
+		if bank.size() >= 2:
+			life.add_paving(YardLife.Paving.GRASS, bank)
+
+
+## Moves plants, mailboxes and bins that stand on a driveway or front walk
+## (or where one will be laid) onto the grass beside it.
+func _clear_driveways() -> void:
+	if net == null or terrain == null:
+		return
+	var lanes := []  # [house transform, x middle, half width, z start, z end]
+	var boxes := []  # [house, box]
+	var movable := []
+	for n: Node3D in level.find_children("*", "Node3D", true, false):
+		if n.scene_file_path == "" or (life != null and life.is_ancestor_of(n)):
+			continue
+		var file := n.scene_file_path.get_file().get_basename()
+		if file.begins_with("house_"):
+			var info := _info_for(n.scene_file_path)
+			if info.is_empty():
+				continue
+			boxes.append([n, info.box])
+			var flat := Transform3D(Basis(Vector3.UP, n.global_rotation.y), n.global_position)
+			for key in ["drive", "walk"]:
+				if info[key] != null:
+					var r: AABB = info[key]
+					var end := _join_end(flat, r)
+					lanes.append([flat, r.get_center().x, r.size.x * 0.5, r.position.z, r.end.z if is_nan(end) else end])
+		elif n.owner == level:
+			for start in OFF_DRIVEWAYS:
+				if file.begins_with(start):
+					movable.append(n)
+					break
+	var taken := []  # every movable thing: [node, radius]
+	for n: Node3D in movable:
+		var half: Vector2 = HouseLots.footprint(n)[1]
+		taken.append([n, maxf(half.x, half.y) * n.global_transform.basis.get_scale().x])
+	for t in taken:
+		var n: Node3D = t[0]
+		var radius: float = t[1]
+		var from := n.global_position
+		var lane = _lane_at(lanes, from, radius * 0.7)
+		if lane == null:
+			continue
+		var flat: Transform3D = lane[0]
+		var local := flat.affine_inverse() * from
+		var best := Vector3.INF
+		for k in 14:
+			for side: float in [-1.0, 1.0]:
+				# Straight across if there's room, or a little up the yard.
+				for back: float in [0.0, 1.0, 2.0, 3.5]:
+					var p := flat * Vector3(float(lane[1]) + side * (float(lane[2]) + radius + 0.35 + k * 0.4), local.y, local.z - back)
+					if p.distance_to(from) < best.distance_to(from) and _clear_spot(p, radius, n, lanes, boxes, taken):
+						best = p
+		if best == Vector3.INF:
+			push_warning("YardDresser: no room beside the driveway for %s" % n.name)
+			continue
+		best.y = from.y + _ground(best) - _ground(from)
+		n.global_position = best
+		moved.append(n)
+
+
+static func _lane_at(lanes: Array, p: Vector3, radius: float) -> Variant:
+	for lane in lanes:
+		var local: Vector3 = (lane[0] as Transform3D).affine_inverse() * p
+		if absf(local.x - lane[1]) < lane[2] + radius and local.z > lane[3] - radius and local.z < lane[4] + 0.1:
+			return lane
+	return null
+
+
+func _clear_spot(p: Vector3, radius: float, me: Node3D, lanes: Array, boxes: Array, taken: Array) -> bool:
+	if _d(p) < WALK + minf(radius, 0.3) or _lane_at(lanes, p, radius) != null:
+		return false
+	for b in boxes:
+		var local: Vector3 = (b[0] as Node3D).global_transform.affine_inverse() * p
+		var box: AABB = b[1]
+		if box.grow(radius * 0.8).has_point(Vector3(local.x, box.get_center().y, local.z)):
+			return false
+	for t in taken:
+		var o: Node3D = t[0]
+		if o != me and Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length() < (radius + float(t[1])) * 0.8:
+			return false
+	for t in _tree_spots:
+		if Vector2(t.x - p.x, t.z - p.z).length() < radius + 0.5:
+			return false
+	return true
 
 
 func _paved(info: Dictionary, local: Vector3, margin: float) -> bool:

@@ -383,7 +383,8 @@ streets, houses and trees are:
 
 * mulch around the street trees and most yard trees,
 * flower beds along the front of houses, bushes, hostas, ferns and fall mums,
-* concrete joining driveways and front walks to the sidewalk,
+* concrete joining driveways and front walks to the sidewalk, solid to ride
+  on (plants, mailboxes and bins in the way move onto the grass beside it),
 * fall leaves in the gutters, over the grass strips and on the sidewalks
   (fall only; the lawns get loose leaves too),
 * at about half the houses (most of them near where the bike starts), the
